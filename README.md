@@ -67,6 +67,6 @@ Last tested on:
 
 ## Credits
 
-- 
+- alesimula - Murine Launcher - https://github.com/alesimula/Murine-launcher
 - [Preview art by Miikrowelle](https://miikrowelle.straw.page)
 - [Contains some icons from Lets Icons by sadik sajid](https://www.figma.com/community/plugin/1551156216287797438)
