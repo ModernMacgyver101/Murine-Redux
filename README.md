@@ -1,4 +1,4 @@
-# Murine Launcher (Launcher :3)
+# Murine Redux (Launcher :3)
 
 <img width="380" src="/image/app_icon/icon_browser_fullsize.svg"/>
 
