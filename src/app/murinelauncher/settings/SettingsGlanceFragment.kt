@@ -8,6 +8,7 @@ import app.murinelauncher.widget.CustomSeekBarPreference
 import app.murinelauncher.widget.radio.RadioGroupPreference
 import app.murinelauncher.widget.smartspace.GlanceProvider
 import app.murinelauncher.widget.smartspace.glance.NowPlayingProvider
+import com.android.launcher3.BuildConfig
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.util.DisplayController
@@ -81,6 +82,7 @@ class SettingsGlanceFragment : AbstractSettingsFragment() {
             (preference as CustomSeekBarPreference).setDefaultValue(LauncherPrefs.GLANCE_ALPHA.defaultValue)
         }
         if (preference.key == MEDIA) {
+            if (!BuildConfig.NOTIFICATION_DOTS_ENABLED) return false
             // Saved on its own, but shown off until notification access is granted: turning it on
             // without access sends the user to notification dots, highlighted
             mediaPref = preference as TwoStatePreference

@@ -112,6 +112,7 @@ import static com.android.launcher3.util.WallpaperThemeManager.setWallpaperDepen
 
 import android.animation.Animator;
 import android.animation.AnimatorSet;
+import app.murinelauncher.drawerfolders.DrawerFolderDragTarget;
 import android.animation.ValueAnimator;
 import android.annotation.TargetApi;
 import android.app.Notification;
@@ -154,6 +155,7 @@ import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver.OnPreDrawListener;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsAnimation;
 import android.view.WindowManager.LayoutParams;
@@ -196,6 +198,7 @@ import com.android.launcher3.dragndrop.LauncherDragController;
 import com.android.launcher3.folder.Folder;
 import com.android.launcher3.folder.FolderIcon;
 import com.android.launcher3.icons.IconCache;
+import com.android.launcher3.allapps.PrivateProfileManager;
 import com.android.launcher3.keyboard.ViewGroupFocusHelper;
 import com.android.launcher3.logger.LauncherAtom;
 import com.android.launcher3.logger.LauncherAtom.ContainerInfo;
@@ -412,6 +415,7 @@ public class Launcher extends StatefulActivity<LauncherState>
     protected DragController mDragController;
     // If true, overlay callbacks are deferred
     private boolean mDeferOverlayCallbacks;
+    private boolean mPrivateSpaceWindowSecured;
     private final Runnable mDeferredOverlayCallbacks = this::checkIfOverlayStillDeferred;
 
     protected long mLastTouchUpTime = -1;
@@ -1134,7 +1138,9 @@ public class Launcher extends StatefulActivity<LauncherState>
         hideKeyboard();
         logStopAndResume(false /* isResume */);
         mAppWidgetHolder.setActivityStarted(false);
-        NotificationListener.removeNotificationsChangedListener(getPopupDataProvider());
+        if (BuildConfig.NOTIFICATION_DOTS_ENABLED) {
+            NotificationListener.removeNotificationsChangedListener(getPopupDataProvider());
+        }
         FloatingIconView.resetIconLoadResult();
         AccessibilityManagerCompat.sendTestProtocolEventToTest(
                 this, LAUNCHER_ACTIVITY_STOPPED_MESSAGE);
@@ -1165,7 +1171,9 @@ public class Launcher extends StatefulActivity<LauncherState>
         mModel.validateModelDataOnResume();
 
         // Set the notification listener and fetch updated notifications when we resume
-        NotificationListener.addNotificationsChangedListener(mPopupDataProvider);
+        if (BuildConfig.NOTIFICATION_DOTS_ENABLED) {
+            NotificationListener.addNotificationsChangedListener(mPopupDataProvider);
+        }
 
         DiscoveryBounce.showForHomeIfNeeded(this);
         mAppWidgetHolder.setActivityResumed(true);
@@ -1286,6 +1294,7 @@ public class Launcher extends StatefulActivity<LauncherState>
             }
         }
         updateDisallowBack();
+        updatePrivateSpaceWindowSecurity(ALL_APPS.equals(state) || ALL_APPS.equals(mPrevLauncherState));
     }
 
     /**
@@ -1333,6 +1342,39 @@ public class Launcher extends StatefulActivity<LauncherState>
 
         // Set screen title for Talkback
         setTitle(state.getTitle());
+        updatePrivateSpaceWindowSecurity(ALL_APPS.equals(state));
+    }
+
+    /**
+     * Dynamically applies {@link LayoutParams#FLAG_SECURE} to the main Launcher window whenever
+     * the app drawer is visible and Private Space is unlocked, preventing screenshots, screen
+     * recordings, and recents thumbnails from capturing unlocked Private Space apps.
+     */
+    public void updatePrivateSpaceWindowSecurity() {
+        boolean isDrawerVisible = isInState(ALL_APPS)
+                || (mStateManager != null && mStateManager.getTargetState() == ALL_APPS);
+        updatePrivateSpaceWindowSecurity(isDrawerVisible);
+    }
+
+    private void updatePrivateSpaceWindowSecurity(boolean isDrawerVisible) {
+        PrivateProfileManager ppm = mAppsView != null ? mAppsView.getPrivateProfileManager() : null;
+        boolean isPrivateUnlocked = ppm != null
+                && ppm.getProfileUser() != null
+                && ppm.getCurrentState() == PrivateProfileManager.STATE_ENABLED;
+        boolean shouldSecure = isDrawerVisible && isPrivateUnlocked;
+        if (shouldSecure == mPrivateSpaceWindowSecured) {
+            return;
+        }
+        Window window = getWindow();
+        if (window == null) {
+            return;
+        }
+        if (shouldSecure) {
+            window.addFlags(LayoutParams.FLAG_SECURE);
+        } else {
+            window.clearFlags(LayoutParams.FLAG_SECURE);
+        }
+        mPrivateSpaceWindowSecured = shouldSecure;
     }
 
     /**
@@ -1359,6 +1401,7 @@ public class Launcher extends StatefulActivity<LauncherState>
         }
 
         DragView.removeAllViews(this);
+        updatePrivateSpaceWindowSecurity();
         TraceHelper.INSTANCE.endSection();
     }
 
@@ -1457,6 +1500,11 @@ public class Launcher extends StatefulActivity<LauncherState>
 
         // Setup the drag controller (drop targets have to be added in reverse order in priority)
         mDropTargetBar.setup(mDragController);
+        DrawerFolderDragTarget drawerFolderDragTarget =
+                new DrawerFolderDragTarget(this, mAppsView);
+        mAppsView.setDrawerFolderDragTarget(drawerFolderDragTarget);
+        mDragController.addDragListener(drawerFolderDragTarget);
+        mDragController.addDropTarget(drawerFolderDragTarget);
         mAllAppsController.setupViews(mScrimView, mAppsView);
 
         mWorkspace.getPageIndicator().setShouldAutoHide(true);

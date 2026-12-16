@@ -320,6 +320,11 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField
         val DRAWER_SEARCH_AUTOFOCUS = backedUpItem(SettingsDrawerFragment.SEARCH_AUTOFOCUS, false)
         @JvmField
+        val DRAWER_ARRANGEMENT_MODE = backedUpItem(
+            SettingsDrawerFragment.DRAWER_ARRANGEMENT,
+            SettingsDrawerFragment.ARRANGEMENT_ALPHABETICAL,
+        )
+        @JvmField
         val ICON_SIZE = backedUpItem(SettingsIconsFragment.ICON_SIZE_KEY, 100)
         @JvmField
         val ICON_LABEL_SIZE = backedUpItem(SettingsIconsFragment.ICON_LABEL_SIZE_KEY, 100)
@@ -355,8 +360,23 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         val GESTURE_SWIPE_DOWN_NOTIFICATIONS =
             backedUpItem(SettingsHomeFragment.SWIPE_DOWN_NOTIFICATIONS, true)
         @JvmField
-        val ACCESSIBILITY_DISCLOSURE_ACCEPTED =
-            backedUpItem("pref_accessibility_disclosure_accepted", false)
+        val DOCKER_MODE_ENABLED =
+            nonRestorableItem(SettingsHomeFragment.DOCKER_MODE_ENABLED, false)
+        @JvmField
+        val DOCKER_AUTO_LAUNCH =
+            nonRestorableItem(SettingsHomeFragment.DOCKER_AUTO_LAUNCH, true)
+        @JvmField
+        val DOCKER_HIDE_SYSTEM_BARS =
+            nonRestorableItem("pref_docker_hide_system_bars", false)
+        @JvmField
+        val DOCKER_WALLPAPER_DIM =
+            nonRestorableItem(SettingsHomeFragment.DOCKER_WALLPAPER_DIM, 15)
+        @JvmField
+        val DOCKER_WALLPAPER_TINT =
+            nonRestorableItem(SettingsHomeFragment.DOCKER_WALLPAPER_TINT, "NONE")
+        @JvmField
+        val DOCKER_DESKTOP_COLUMNS =
+            nonRestorableItem(SettingsHomeFragment.DOCKER_DESKTOP_COLUMNS, 8)
 
         @JvmField
         val DEVICE_TYPE =
@@ -412,9 +432,9 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
             }
 
         @JvmField
-        val QSB_SHOW_SEARCH_BAR = backedUpItem(SettingsQsbFragment.SHOW_SEARCH_BAR, true)
+        val QSB_SHOW_SEARCH_BAR = backedUpItem(SettingsQsbFragment.SHOW_SEARCH_BAR, false)
         @JvmField
-        val QSB_SHOW_LENS = backedUpItem(SettingsQsbFragment.SHOW_LENS, true)
+        val QSB_SHOW_LENS = backedUpItem(SettingsQsbFragment.SHOW_LENS, false)
         @JvmField
         val QSB_SEARCH_PROVIDER = backedUpItem(SettingsQsbFragment.SEARCH_PROVIDER, SearchProvider.DUCKDUCKGO, EncryptionType.ENCRYPTED)
         @JvmField
@@ -422,7 +442,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField
         val QSB_SEARCH_HISTORY = backedUpItem("qsb_search_history", "[]", EncryptionType.ENCRYPTED)
         @JvmField
-        val QSB_HISTORY_SIZE = backedUpItem(SettingsQsbFragment.SEARCH_HISTORY_SIZE, 50)
+        val QSB_HISTORY_SIZE = backedUpItem(SettingsQsbFragment.SEARCH_HISTORY_SIZE, 0)
         @JvmField
         val QSB_BUBBLE_BLUR = backedUpItem(SettingsQsbFragment.SEARCH_BUBBLE_BLUR, WorkspaceBlurUtils.isBlurSupported)
         @JvmField
@@ -430,7 +450,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField
         val QSB_BUBBLE_ALPHA = backedUpItem(SettingsQsbFragment.SEARCH_BUBBLE_ALPHA, 90)
         @JvmField
-        val SMARTSPACE_MODE = backedUpItem("pref_smartspace_mode", SmartspaceMode.MURINE_CLOCK, EncryptionType.ENCRYPTED)
+        val SMARTSPACE_MODE = backedUpItem("pref_smartspace_mode", SmartspaceMode.DISABLED, EncryptionType.ENCRYPTED)
         @JvmField
         val PENDING_SMARTSPACE_REMOVAL = nonRestorableItem("pending_smartspace_removal", false)
         @JvmField

@@ -15,42 +15,153 @@
 -->
 <com.android.launcher3.secondarydisplay.SecondaryDragLayer
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/drag_layer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:id="@+id/drag_layer"
     android:clipChildren="false"
-    android:padding="@dimen/dynamic_grid_edge_margin">
+    android:clipToPadding="false">
 
-    <GridView
+    <!-- Per-display custom wallpaper layer (edge-to-edge behind standard Android OS bars) -->
+    <ImageView
+        android:id="@+id/docker_wallpaper_image"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="100dp"
-        android:theme="@style/HomeScreenElementTheme"
-        android:layout_gravity="center_horizontal|top"
-        android:layout_margin="@dimen/dynamic_grid_edge_margin"
-        android:id="@+id/workspace_grid" />
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:visibility="gone"
+        app:layout_ignoreInsets="true" />
 
-    <ImageButton
-        android:id="@+id/all_apps_button"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_margin="40dp"
-        android:padding="16dp"
-        android:src="@drawable/ic_apps"
-        android:background="@drawable/bg_all_apps_button"
-        android:contentDescription="@string/all_apps_button_label"
-        android:onClick="onAppsButtonClicked" />
+    <!-- Optional wallpaper dimming + tint overlay for icon & widget legibility -->
+    <View
+        android:id="@+id/docker_wallpaper_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        app:layout_ignoreInsets="true" />
 
+    <!-- Free-Arrangement Desktop Canvas: Home (user/home/), folder shortcuts, pinned files, and apps -->
+    <app.murinelauncher.dockermode.DesktopFreeCanvasView
+        android:id="@+id/desktop_free_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="top|start"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:focusable="true"
+        app:layout_ignoreInsets="true" />
+
+    <!-- Draggable & resizable desktop widgets canvas (isolated AppWidgetHost ID 2048) -->
+    <app.murinelauncher.dockermode.DockerWidgetCanvasView
+        android:id="@+id/docker_widget_canvas"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="top|start"
+        app:layout_ignoreInsets="true" />
+
+    <!-- Translucent blue live preview box showing target bounds when hovering Snap Layouts zones -->
+    <View
+        android:id="@+id/desktop_snap_preview"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_gravity="top|start"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        app:layout_ignoreInsets="true" />
+
+    <!-- Hidden Launcher3 AllAppsStore carrier kept for DesktopFreeCanvasView & DrawerFolderDialog -->
     <com.android.launcher3.allapps.SecondaryLauncherAllAppsContainerView
         android:id="@+id/apps_view"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="true"
-        android:clipToPadding="false"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
         android:focusable="false"
         android:saveEnabled="false"
-        android:layout_gravity="bottom|end"
-        android:background="@drawable/round_rect_primary"
-        android:visibility="invisible" />
+        android:visibility="gone"
+        app:layout_ignoreInsets="true" />
+
+    <!-- Categorized Desktop Start Menu overlay (opened via Ctrl+F or Right-Click) -->
+    <app.murinelauncher.dockermode.ChromeOsLauncherCard
+        android:id="@+id/chromeos_launcher_card"
+        android:layout_width="580dp"
+        android:layout_height="620dp"
+        android:layout_gravity="bottom|start"
+        android:layout_marginStart="16dp"
+        android:layout_marginBottom="16dp"
+        android:visibility="invisible"
+        app:layout_ignoreInsets="true" />
+
+    <!-- Centered Spotlight / Command Palette overlay (opened via Alt+Space or Right-Click) -->
+    <app.murinelauncher.dockermode.DesktopCommandPalette
+        android:id="@+id/desktop_command_palette"
+        android:layout_width="600dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="72dp"
+        android:visibility="invisible"
+        app:layout_ignoreInsets="true" />
+
+    <!-- On-demand Quick Controls & Notifications Popover (opened via Alt+S, Palette, or Right-Click) -->
+    <app.murinelauncher.dockermode.DockerStatusCenterPopup
+        android:id="@+id/docker_status_center"
+        android:layout_width="368dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="16dp"
+        android:layout_marginEnd="16dp"
+        android:visibility="invisible"
+        app:layout_ignoreInsets="true" />
+
+    <!-- Windows 11-style top-center Snap Layouts bar (Full, Halves, Thirds, Quarters) -->
+    <app.murinelauncher.dockermode.DesktopSnapBarView
+        android:id="@+id/desktop_snap_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="8dp"
+        android:visibility="invisible"
+        app:layout_ignoreInsets="true" />
+
+    <!-- Floating drag ghost shown when dragging an app out of the Start Menu onto the desktop -->
+    <LinearLayout
+        android:id="@+id/desktop_drag_ghost"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:elevation="24dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="6dp"
+        android:visibility="gone"
+        app:layout_ignoreInsets="true">
+
+        <ImageView
+            android:id="@+id/desktop_drag_ghost_icon"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
+
+        <TextView
+            android:id="@+id/desktop_drag_ghost_label"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:maxWidth="104dp"
+            android:shadowColor="#CC000000"
+            android:shadowDy="1"
+            android:shadowRadius="2.5"
+            android:textColor="#FFFFFFFF"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Pointer-positioned anchor view for desktop right-click context menus -->
+    <View
+        android:id="@+id/docker_context_menu_anchor"
+        android:layout_width="1dp"
+        android:layout_height="1dp"
+        android:layout_gravity="top|start"
+        android:visibility="invisible"
+        app:layout_ignoreInsets="true" />
 </com.android.launcher3.secondarydisplay.SecondaryDragLayer>

@@ -8,6 +8,7 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -227,6 +228,13 @@ class SettingsHiddenAppsFragment : AbstractSettingsFragment() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Keep FLAG_SECURE active while hidden/protected apps UI or App Lock prompts are hosted
+        // so Recents thumbnails and screen-capture APIs cannot snapshot this window.
+        activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
     override fun onResume() {
         super.onResume()
         // Re-read lock state after returning from the system lock/unlock dialog (if necessary)
@@ -258,5 +266,10 @@ class SettingsHiddenAppsFragment : AbstractSettingsFragment() {
             LauncherAppState.getInstance(ctx).model.forceReload()
             dirty = false
         }
+    }
+
+    override fun onDestroy() {
+        activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        super.onDestroy()
     }
 }

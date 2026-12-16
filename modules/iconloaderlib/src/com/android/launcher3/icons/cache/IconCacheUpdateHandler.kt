@@ -63,10 +63,13 @@ class IconCacheUpdateHandler(
         cachingLogic: CachingLogic<T>,
         onUpdateCallback: OnUpdateCallback,
     ) {
-        // Filter the list per user
+        // Filter the list per user, skipping profiles excluded from on-disk DB persistence
         val userComponentMap = HashMap<UserHandle, HashMap<ComponentName, T>>()
         for (app in apps) {
             val userHandle = cachingLogic.getUser(app)
+            if (!iconCache.shouldPersistToDb(userHandle)) {
+                continue
+            }
             val cn = cachingLogic.getComponent(app)
             userComponentMap.getOrPut(userHandle) { HashMap() }[cn] = app
 

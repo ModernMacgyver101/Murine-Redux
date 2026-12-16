@@ -55,6 +55,31 @@
 -keep,allowshrinking,allowoptimization class com.google.protobuf.Timestamp { *; }
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 
-# TODO: Remove this after the change in https://github.com/ChickenHook/RestrictionBypass/pull/9 has been released.
-# UPDATE: not needed anyway after changing chickenhook.restrictionbypass to lsposed.hiddenapibypass
--keep class org.chickenhook.restrictionbypass.** { *; }
+# Keep allowlisted SettingsActivity fragments by exact name for FragmentFactory & ALLOWED_FRAGMENTS
+-keep class app.murinelauncher.settings.Settings*Fragment {
+    public <init>();
+}
+-keep class com.android.launcher3.settings.NotificationDotsPreference$NotificationAccessConfirmation {
+    public <init>();
+}
+
+# Keep custom Preference subclasses inflated via reflection from res/xml/murine_prefs_*.xml
+-keep class app.murinelauncher.widget.** extends androidx.preference.Preference {
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+    public <init>(android.content.Context, android.util.AttributeSet, int, int);
+}
+-keep class com.android.settingslib.widget.** extends androidx.preference.Preference {
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+    public <init>(android.content.Context, android.util.AttributeSet, int, int);
+}
+
+# Optional OEM window extensions / sidecar APIs checked reflectively by androidx.window,
+# and hidden ART/libcore classes referenced by compile-only framework stubs.
+-dontwarn androidx.window.extensions.**
+-dontwarn androidx.window.sidecar.**
+-dontwarn dalvik.system.CloseGuard
+-dontwarn libcore.util.NativeAllocationRegistry
+
+

@@ -63,6 +63,13 @@ import android.widget.RelativeLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.Px;
+
+import app.murinelauncher.drawerfolders.DrawerFolderDialog;
+import app.murinelauncher.drawerfolders.DrawerFolderDragTarget;
+import app.murinelauncher.drawerfolders.DrawerFolderStore;
+import com.android.launcher3.DropTarget;
+import com.android.launcher3.LauncherPrefChangeListener;
+import com.android.launcher3.LauncherPrefs;
 import androidx.annotation.VisibleForTesting;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.core.graphics.ColorUtils;
@@ -173,6 +180,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     /** {@code true} when rendered view is in search state instead of the scroll state. */
     private boolean mIsSearching;
     private boolean mRebindAdaptersAfterSearchAnimation;
+    @Nullable
+    private DrawerFolderDragTarget mDrawerFolderDragTarget;
+    private final Runnable mDrawerFolderListener = this::onDrawerFoldersUpdated;
+    private final LauncherPrefChangeListener mArrangementPrefListener =
+            key -> onDrawerFoldersUpdated();
+
+    private void onDrawerFoldersUpdated() {
+        if (mAH.get(AdapterHolder.MAIN) != null && mAH.get(AdapterHolder.MAIN).mAppsList != null) {
+            mAH.get(AdapterHolder.MAIN).mAppsList.onAppsUpdated();
+        }
+        if (mAH.get(AdapterHolder.WORK) != null && mAH.get(AdapterHolder.WORK).mAppsList != null) {
+            mAH.get(AdapterHolder.WORK).mAppsList.onAppsUpdated();
+        }
+    }
     private int mNavBarScrimHeight = 0;
     private SearchRecyclerView mSearchRecyclerView;
     protected SearchAdapterProvider<?> mMainAdapterProvider;
@@ -384,12 +405,28 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mSearchUiDelegate.onInitializeSearchBar();
         }
         mActivityContext.addOnDeviceProfileChangeListener(this);
+        DrawerFolderStore.addListener(mDrawerFolderListener);
+        LauncherPrefs.get(getContext()).addListener(
+                mArrangementPrefListener, LauncherPrefs.DRAWER_ARRANGEMENT_MODE);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        LauncherPrefs.get(getContext()).removeListener(
+                mArrangementPrefListener, LauncherPrefs.DRAWER_ARRANGEMENT_MODE);
+        DrawerFolderStore.removeListener(mDrawerFolderListener);
+        DrawerFolderDialog.dismissActive();
         mActivityContext.removeOnDeviceProfileChangeListener(this);
+    }
+
+    public void setDrawerFolderDragTarget(@Nullable DrawerFolderDragTarget target) {
+        mDrawerFolderDragTarget = target;
+    }
+
+    public boolean shouldStayInAllAppsForDrag(@Nullable DropTarget.DragObject dragObject) {
+        return mDrawerFolderDragTarget != null
+                && mDrawerFolderDragTarget.shouldStayInAllAppsForDrag(dragObject);
     }
 
     public SearchUiManager getSearchUiManager() {
@@ -1134,6 +1171,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         if (privateProfileExists) {
             mPrivateProfileManager.reset();
             post(() -> mAH.get(AdapterHolder.MAIN).applyPadding());
+        } else if (mActivityContext instanceof com.android.launcher3.Launcher launcher) {
+            launcher.updatePrivateSpaceWindowSecurity();
         }
 
         mActivityContext.getStatsLogManager().logger()

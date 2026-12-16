@@ -15,6 +15,7 @@ import android.view.View
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.getSystemService
 import app.murinelauncher.settings.SettingsIconsFragment
+import com.android.launcher3.BuildConfig
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.notification.NotificationListener
@@ -104,7 +105,8 @@ class NowPlayingProvider(context: Context) :
 
     companion object {
         fun hasNotificationAccess(context: Context) =
-            NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+            BuildConfig.NOTIFICATION_DOTS_ENABLED &&
+                NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
 
         /** The notification dots setting, highlighted. */
         fun notificationDotsSettingsIntent(context: Context): Intent = Intent(context, SettingsActivity::class.java)

@@ -59,6 +59,8 @@ import com.android.launcher3.util.PackageUserKey;
 import com.android.launcher3.util.SafeCloseable;
 import com.android.launcher3.util.UserIconInfo;
 
+import app.murinelauncher.drawerfolders.DrawerFolderStore;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -158,6 +160,9 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                                 appsList.updatePackage(context, packages[i], mUser));
                     }
                 }
+                if (!removedComponents.isEmpty()) {
+                    DrawerFolderStore.pruneComponentsForUser(context, mUser, removedComponents);
+                }
                 // Since package was just updated, the target must be available now.
                 flagOp = FlagOp.NO_OP.removeFlag(WorkspaceItemInfo.FLAG_DISABLED_NOT_AVAILABLE);
                 break;
@@ -174,6 +179,7 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                     }
                     appsList.removePackage(packages[i], mUser);
                 }
+                DrawerFolderStore.prunePackagesForUser(context, mUser, Arrays.asList(packages));
                 flagOp = FlagOp.NO_OP.addFlag(WorkspaceItemInfo.FLAG_DISABLED_NOT_AVAILABLE);
                 break;
             case OP_SUSPEND:
@@ -201,6 +207,13 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                 } else {
                     // We are not synchronizing here, as int operations are atomic
                     appsList.setFlags(FLAG_QUIET_MODE_ENABLED, ums.isAnyProfileQuietModeEnabled());
+                }
+
+                if (isUserQuiet && !iconCache.shouldPersistToDb(mUser)) {
+                    // Immediately purge in-memory and any residual DB icon entries and drawer
+                    // folder caches when a work profile or Private Space enters quiet/locked mode.
+                    iconCache.removeIconsForUser(mUser);
+                    DrawerFolderStore.evictUserFromMemory(context, mUser);
                 }
                 break;
             }

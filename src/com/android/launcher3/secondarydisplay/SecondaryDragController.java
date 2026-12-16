@@ -36,7 +36,11 @@ import com.android.launcher3.dragndrop.DragDriver;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.dragndrop.DragView;
 import com.android.launcher3.dragndrop.DraggableView;
+import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
+
+import app.murinelauncher.dockermode.DesktopFreeCanvasView;
+import app.murinelauncher.dockermode.DesktopItemStore;
 
 /**
  * Drag controller for Secondary Launcher activity
@@ -158,8 +162,18 @@ public class SecondaryDragController extends DragController<SecondaryDisplayLaun
 
             @Override
             public void onDrop(DragObject dragObject, DragOptions options) {
-                ((SecondaryDragLayer) mActivity.getDragLayer()).getPinnedAppsAdapter().addPinnedApp(
-                        dragObject.dragInfo);
+                if (dragObject.dragInfo instanceof AppInfo app) {
+                    DesktopFreeCanvasView freeCanvas =
+                            ((SecondaryDragLayer) mActivity.getDragLayer()).getFreeCanvas();
+                    if (freeCanvas != null) {
+                        float localX = dragObject.x - freeCanvas.getLeft();
+                        float localY = dragObject.y - freeCanvas.getTop();
+                        float[] frac = freeCanvas.pixelToFraction(localX, localY);
+                        DesktopItemStore.pinAppAt(mActivity, app, frac[0], frac[1]);
+                    } else {
+                        DesktopItemStore.pinAppAt(mActivity, app, -1f, -1f);
+                    }
+                }
                 dragObject.dragView.remove();
             }
 

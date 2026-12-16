@@ -1,8 +1,10 @@
 package app.murinelauncher.settings
 
 import android.util.Log
+import androidx.preference.ListPreference
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
+import app.murinelauncher.drawerfolders.DrawerFolderStore
 import app.murinelauncher.graphics.WorkspaceBlurUtils
 import app.murinelauncher.settings.common.AbstractSettingsFragment
 import app.murinelauncher.widget.CustomSeekBarPreference
@@ -10,6 +12,7 @@ import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.R
 import com.android.launcher3.util.DisplayController
+import com.android.launcher3.util.Executors.MAIN_EXECUTOR
 import com.android.settingslib.widget.SegmentedButtonPreference
 
 
@@ -22,6 +25,9 @@ public final class SettingsDrawerFragment: AbstractSettingsFragment() {
         const val GRID_SIZE_WIDTH_DRAWER_OVERRIDE: String = "pref_grid_size_width_drawer_override"
         const val DRAWER_PADDING: String = "pref_drawer_padding"
         const val SEARCH_AUTOFOCUS: String = "pref_drawer_search_autofocus"
+        const val DRAWER_ARRANGEMENT: String = "pref_drawer_arrangement"
+        const val ARRANGEMENT_ALPHABETICAL: String = "alphabetical"
+        const val ARRANGEMENT_FREE: String = "free"
     }
 
     override fun getPreferenceScreenResId() = R.xml.murine_prefs_drawer
@@ -105,6 +111,30 @@ public final class SettingsDrawerFragment: AbstractSettingsFragment() {
             DRAWER_PADDING -> {
                 // For now only affects murine_drawer_padding_phone, it is displayed differently on tablets and would scale the whole sheet
                 return InvariantDeviceProfile.INSTANCE.get(requireContext()).deviceType != InvariantDeviceProfile.TYPE_TABLET
+            }
+            DRAWER_ARRANGEMENT -> {
+                preference as ListPreference
+                fun updateSummary(mode: String?) {
+                    preference.summary = if (mode == ARRANGEMENT_FREE) {
+                        getString(R.string.pref_drawer_arrangement_summary_free)
+                    } else {
+                        getString(R.string.pref_drawer_arrangement_summary_alphabetical)
+                    }
+                }
+                val currentMode = LauncherPrefs.get(preference.context)
+                    .get(LauncherPrefs.DRAWER_ARRANGEMENT_MODE)
+                preference.value = currentMode
+                updateSummary(currentMode)
+                preference.setOnPreferenceChangeListener { _, newValue ->
+                    val mode = newValue as? String ?: ARRANGEMENT_ALPHABETICAL
+                    updateSummary(mode)
+                    // Notify active AllApps lists after preference write completes.
+                    MAIN_EXECUTOR.post {
+                        DrawerFolderStore.notifyExternalRefresh()
+                    }
+                    true
+                }
+                return true
             }
             BLUR_WARNING -> return true
             else -> return true

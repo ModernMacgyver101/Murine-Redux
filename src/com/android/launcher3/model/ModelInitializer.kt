@@ -130,18 +130,20 @@ constructor(
             settingsCache.unregister(PRIVATE_SPACE_HIDE_WHEN_LOCKED_URI, psSettingsListener)
         }
 
-        // Notification dots changes
-        val notificationChanges =
-            SettingsCache.OnChangeListener { dotsEnabled ->
-                if (dotsEnabled)
-                    NotificationListener.requestRebind(
-                        ComponentName(context, NotificationListener::class.java)
-                    )
+        // Notification dots changes (only when NotificationListener is enabled in manifest)
+        if (BuildConfig.NOTIFICATION_DOTS_ENABLED) {
+            val notificationChanges =
+                SettingsCache.OnChangeListener { dotsEnabled ->
+                    if (dotsEnabled)
+                        NotificationListener.requestRebind(
+                            ComponentName(context, NotificationListener::class.java)
+                        )
+                }
+            settingsCache.register(NOTIFICATION_BADGING_URI, notificationChanges)
+            notificationChanges.onSettingsChanged(settingsCache.getValue(NOTIFICATION_BADGING_URI))
+            lifeCycle.addCloseable {
+                settingsCache.unregister(NOTIFICATION_BADGING_URI, notificationChanges)
             }
-        settingsCache.register(NOTIFICATION_BADGING_URI, notificationChanges)
-        notificationChanges.onSettingsChanged(settingsCache.getValue(NOTIFICATION_BADGING_URI))
-        lifeCycle.addCloseable {
-            settingsCache.unregister(NOTIFICATION_BADGING_URI, notificationChanges)
         }
 
         // removable smartspace

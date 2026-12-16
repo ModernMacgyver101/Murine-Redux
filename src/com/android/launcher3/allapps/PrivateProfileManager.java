@@ -70,6 +70,7 @@ import com.android.app.animation.Interpolators;
 import com.android.launcher3.BuildConfig;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Flags;
+import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
@@ -330,6 +331,9 @@ public class PrivateProfileManager extends UserProfileManager {
                 .hasModelFlag(FLAG_PRIVATE_PROFILE_QUIET_MODE_ENABLED);
         int updatedState = isEnabled ? STATE_ENABLED : STATE_DISABLED;
         setCurrentState(updatedState);
+        if (mAllApps.mActivityContext instanceof Launcher launcher) {
+            launcher.updatePrivateSpaceWindowSecurity();
+        }
         if (Flags.privateSpaceAddFloatingMaskView()) {
             mFloatingMaskView = null;
         }
@@ -1048,7 +1052,10 @@ public class PrivateProfileManager extends UserProfileManager {
     }
 
     boolean isPrivateSpaceItem(BaseAllAppsAdapter.AdapterItem item) {
-        return getItemInfoMatcher().test(item.itemInfo) || item.decorationInfo != null
+        return getItemInfoMatcher().test(item.itemInfo)
+                || (item.drawerFolderInfo != null
+                        && getItemInfoMatcher().test(item.drawerFolderInfo))
+                || item.decorationInfo != null
                 || (item.itemInfo instanceof PrivateSpaceInstallAppButtonInfo);
     }
 }

@@ -13,6 +13,7 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_SYSTEM_MASK;
 import static com.android.launcher3.model.data.ItemInfoWithIcon.FLAG_SYSTEM_NO;
 
+import android.Manifest;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.ComponentName;
@@ -21,6 +22,7 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.UserHandle;
@@ -198,6 +200,10 @@ public class SecondaryDropTarget extends ButtonDropTarget implements OnAlarmList
      * @return the component name that should be uninstalled or null.
      */
     public static ComponentName getUninstallTarget(Context context, ItemInfo item) {
+        if (context.checkSelfPermission(Manifest.permission.REQUEST_DELETE_PACKAGES)
+                != PackageManager.PERMISSION_GRANTED) {
+            return null;
+        }
         Intent intent = null;
         UserHandle user = null;
         if (item != null &&

@@ -39,6 +39,8 @@ import androidx.preference.PreferenceScreen;
 
 import com.android.launcher3.R;
 
+import java.util.Set;
+
 /**
  * Settings activity for Launcher. Currently implements the following setting: Allow rotation
  */
@@ -51,6 +53,25 @@ public class SettingsActivity extends FragmentActivity
     public static final String EXTRA_FRAGMENT_HIGHLIGHT_KEY = ":settings:fragment_args_key";
     // Intent extra to indicate the pref-key of the root screen when opening the settings activity
     public static final String EXTRA_FRAGMENT_ROOT_KEY = ARG_PREFERENCE_ROOT;
+
+    private static final Set<String> ALLOWED_FRAGMENTS = Set.of(
+            "app.murinelauncher.settings.SettingsRootFragment",
+            "app.murinelauncher.settings.SettingsGeneralFragment",
+            "app.murinelauncher.settings.SettingsIconsFragment",
+            "app.murinelauncher.settings.SettingsIconPackFragment",
+            "app.murinelauncher.settings.SettingsHomeFragment",
+            "app.murinelauncher.settings.SettingsDrawerFragment",
+            "app.murinelauncher.settings.SettingsQsbFragment",
+            "app.murinelauncher.settings.SettingsMiscFragment",
+            "app.murinelauncher.settings.SettingsHiddenAppsFragment",
+            "app.murinelauncher.settings.SettingsGlanceFragment",
+            "app.murinelauncher.settings.SettingsClockFragment",
+            "com.android.launcher3.settings.NotificationDotsPreference$NotificationAccessConfirmation"
+    );
+
+    private boolean isAllowedFragment(String fragmentName) {
+        return !TextUtils.isEmpty(fragmentName) && ALLOWED_FRAGMENTS.contains(fragmentName);
+    }
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -111,7 +132,9 @@ public class SettingsActivity extends FragmentActivity
             }
 
             String fragmentName = intent.getStringExtra(EXTRA_FRAGMENT);
-            if (TextUtils.isEmpty(fragmentName)) fragmentName = getString(R.string.settings_fragment_name);
+            if (TextUtils.isEmpty(fragmentName) || !isAllowedFragment(fragmentName)) {
+                fragmentName = getString(R.string.settings_fragment_name);
+            }
 
             final FragmentManager fm = getSupportFragmentManager();
             final Fragment f = fm.getFragmentFactory().instantiate(getClassLoader(), fragmentName);
@@ -122,7 +145,7 @@ public class SettingsActivity extends FragmentActivity
     }
 
     private boolean startPreference(String fragment, Bundle args, String key) {
-        if (getSupportFragmentManager().isStateSaved()) {
+        if (getSupportFragmentManager().isStateSaved() || !isAllowedFragment(fragment)) {
             // Sometimes onClick can come after onPause because of being posted on the handler.
             // Skip starting new preferences in that case.
             return false;

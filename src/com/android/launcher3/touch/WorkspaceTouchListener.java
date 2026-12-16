@@ -28,7 +28,6 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SPLIT_SELECTION_EXIT_INTERRUPTED;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_WORKSPACE_LONGPRESS;
 
-import android.accessibilityservice.AccessibilityService;
 import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Context;
@@ -47,7 +46,6 @@ import com.android.launcher3.CellLayout;
 import com.android.launcher3.DeviceProfile;
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherPrefs;
-import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.Workspace;
 import com.android.launcher3.dragndrop.DragLayer;
@@ -57,9 +55,6 @@ import com.android.launcher3.testing.shared.TestProtocol;
 import com.android.launcher3.util.TouchUtil;
 
 import app.murinelauncher.receiver.ScreenOffAdminReceiver;
-import app.murinelauncher.service.MurineAccessibilityService;
-import app.murinelauncher.settings.SettingsHomeFragment;
-import app.murinelauncher.widget.accessibility.AlertDialogSheet;
 
 /**
  * Helper class to handle touch on empty space in workspace and show options popup on long press
@@ -235,24 +230,7 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
     }
 
     private void lockScreen() {
-        if (Utilities.ATLEAST_P) {
-            var accessibility = MurineAccessibilityService.INSTANCE;
-            if (accessibility != null) {
-                accessibility.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN);
-            } else if (!LauncherPrefs.ACCESSIBILITY_DISCLOSURE_ACCEPTED.get(mLauncher)) {
-                // A stopped launcher can still get touches, but can't show a dialog fragment
-                if (mLauncher.getSupportFragmentManager().isStateSaved()) return;
-                AlertDialogSheet.show(mLauncher,
-                        mLauncher.getString(R.string.pref_accessibility_disclosure_title),
-                        mLauncher.getString(R.string.pref_accessibility_disclosure_desc),
-                        () -> {
-                            LauncherPrefs.get(mLauncher).put(LauncherPrefs.ACCESSIBILITY_DISCLOSURE_ACCEPTED, true);
-                            SettingsHomeFragment.requestAccessibilityPermission(mLauncher);
-                        });
-            } else {
-                SettingsHomeFragment.requestAccessibilityPermission(mLauncher);
-            }
-        } else {
+        if (!Utilities.ATLEAST_P) {
             lockScreenLegacy();
         }
     }

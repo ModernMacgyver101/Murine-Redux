@@ -32,6 +32,8 @@ import com.android.launcher3.shortcuts.ShortcutRequest.QueryResult;
 import com.android.launcher3.util.ComponentKey;
 import com.android.launcher3.util.ItemInfoMatcher;
 
+import app.murinelauncher.drawerfolders.DrawerFolderStore;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -70,6 +72,12 @@ public class UserLockStateChangedTask implements ModelUpdateTask {
                 // consider it as still locked.
                 mIsUserUnlocked = false;
             }
+        }
+
+        if (!mIsUserUnlocked) {
+            // Evict any cached icons, labels, and drawer folders for locked profiles from memory and SQLite.
+            taskController.getIconCache().removeIconsForUser(mUser);
+            DrawerFolderStore.evictUserFromMemory(context, mUser);
         }
 
         // Update the workspace to reflect the changes to updated shortcuts residing on it.

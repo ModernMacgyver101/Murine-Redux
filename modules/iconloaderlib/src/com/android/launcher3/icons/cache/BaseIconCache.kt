@@ -121,6 +121,13 @@ constructor(
     /** Return true if the given app is an instant app and should be badged appropriately. */
     protected abstract fun isInstantApp(info: ApplicationInfo): Boolean
 
+    /**
+     * Returns whether icons and labels for {@param user} may be persisted to the shared on-disk
+     * SQLite icon database. Subclasses can override this to keep secondary/work/private profile
+     * metadata strictly in memory.
+     */
+    open fun shouldPersistToDb(user: UserHandle): Boolean = true
+
     /** Opens and returns an icon factory. The factory is recycled by the caller. */
     abstract val iconFactory: BaseIconFactory
 
@@ -177,6 +184,25 @@ constructor(
         iconDb.delete(
             "$COLUMN_COMPONENT LIKE ? AND $COLUMN_USER = ?",
             arrayOf("$packageName/%", getSerialNumberForUser(user).toString()),
+        )
+    }
+
+    /** Removes all entries for the given user from memory and persistent DB. */
+    @Synchronized
+    fun removeIconsForUser(user: UserHandle) {
+        cache.keys.removeIf { it.user == user }
+        iconDb.delete(
+            "$COLUMN_USER = ?",
+            arrayOf(getSerialNumberForUser(user).toString()),
+        )
+    }
+
+    /** Purges any persisted icon rows belonging to users other than [allowedUserSerial]. */
+    @Synchronized
+    fun purgeNonPersistedUsersFromDb(allowedUserSerial: Long) {
+        iconDb.delete(
+            "$COLUMN_USER != ?",
+            arrayOf(allowedUserSerial.toString()),
         )
     }
 
@@ -247,7 +273,7 @@ constructor(
         }
 
         val freshnessId = cachingLogic.getFreshnessIdentifier(obj, iconProvider)
-        if (freshnessId != null) {
+        if (freshnessId != null && shouldPersistToDb(user)) {
             addOrUpdateCacheDbEntry(bitmapInfo, entryTitle, componentName, userSerial, freshnessId)
         }
     }
@@ -466,15 +492,17 @@ constructor(
 
                     // Add the icon in the DB here, since these do not get written during
                     // package updates.
-                    appInfoCachingLogic.getFreshnessIdentifier(appInfo, iconProvider)?.let {
-                        freshnessId ->
-                        addOrUpdateCacheDbEntry(
-                            iconInfo,
-                            entry.title,
-                            cacheKey.componentName,
-                            getSerialNumberForUser(user),
-                            freshnessId,
-                        )
+                    if (shouldPersistToDb(user)) {
+                        appInfoCachingLogic.getFreshnessIdentifier(appInfo, iconProvider)?.let {
+                            freshnessId ->
+                            addOrUpdateCacheDbEntry(
+                                iconInfo,
+                                entry.title,
+                                cacheKey.componentName,
+                                getSerialNumberForUser(user),
+                                freshnessId,
+                            )
+                        }
                     }
                 } catch (e: NameNotFoundException) {
                     if (DEBUG) Log.d(TAG, "Application not installed $packageName")
@@ -498,6 +526,9 @@ constructor(
         lookupFlags: CacheLookupFlag,
         cachingLogic: CachingLogic<*>,
     ): Boolean {
+        if (!shouldPersistToDb(cacheKey.user)) {
+            return false
+        }
         var c: Cursor? = null
         Trace.beginSection("loadIconIndividually")
         try {

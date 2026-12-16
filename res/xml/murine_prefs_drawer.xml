@@ -65,6 +65,14 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:title="@string/pref_subcategory_options">
+        <ListPreference
+            android:key="pref_drawer_arrangement"
+            android:title="@string/pref_drawer_arrangement_title"
+            android:entries="@array/pref_drawer_arrangement_entries"
+            android:entryValues="@array/pref_drawer_arrangement_values"
+            android:defaultValue="alphabetical"
+            android:persistent="true" />
+
         <SwitchPreferenceCompat
             android:key="pref_drawer_search_autofocus"
             android:title="@string/pref_drawer_search_autofocus_title"

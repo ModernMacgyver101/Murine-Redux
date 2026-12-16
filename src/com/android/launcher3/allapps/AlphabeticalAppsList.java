@@ -27,11 +27,15 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_PRIVATE_SPACE_USER_INSTALLED_APPS_COUNT;
 
 import android.content.Context;
+import android.os.UserHandle;
 import android.text.Spannable;
 import android.text.SpannableString;
 import android.text.style.ImageSpan;
 import android.util.Log;
 
+import app.murinelauncher.drawerfolders.DrawerFolder;
+import app.murinelauncher.drawerfolders.DrawerFolderInfo;
+import app.murinelauncher.drawerfolders.DrawerFolderStore;
 import app.murinelauncher.settings.hiddenapps.HiddenAppsRepository;
 
 import androidx.annotation.Nullable;
@@ -42,14 +46,20 @@ import com.android.launcher3.Flags;
 import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.allapps.BaseAllAppsAdapter.AdapterItem;
+import com.android.launcher3.compat.AlphabeticIndexCompat;
 import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.ItemInfo;
+import com.android.launcher3.model.data.PrivateSpaceInstallAppButtonInfo;
 import com.android.launcher3.util.LabelComparator;
 import com.android.launcher3.views.ActivityContext;
 
 import java.io.PrintWriter;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -119,6 +129,9 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
     private final SpannableString mPrivateProfileDividerBadge;
     private BaseAllAppsAdapter<T> mAdapter;
     private AppInfoComparator mAppNameComparator;
+    private final LabelComparator mLabelComparator = new LabelComparator();
+    @Nullable
+    private AlphabeticIndexCompat mAlphabeticIndex;
     private int mNumAppsPerRowAllApps;
     private int mNumAppRowsInAdapter;
     private Predicate<ItemInfo> mItemFilter;
@@ -428,6 +441,12 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
             }
         }
 
+        // Resolve Private Space drawer folders across all Private Space apps before splitting
+        // so users can freely group user-installed and system Private Space apps together.
+        Set<String> privateFolderedKeys = new HashSet<>();
+        List<DrawerFolderInfo> privateFolders =
+                resolveFoldersForApps(mPrivateApps, privateFolderedKeys);
+
         // Split of private space apps into user-installed and system apps.
         Map<Boolean, List<AppInfo>> split = mPrivateApps.stream()
                 .collect(Collectors.partitioningBy(mPrivateProviderManager
@@ -446,8 +465,12 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
                 .withCardinality(split.get(false).size())
                 .log(LAUNCHER_PRIVATE_SPACE_PREINSTALLED_APPS_COUNT);
 
-        // Add user installed apps
-        position = addAppsWithSections(split.get(true), position);
+        List<AppInfo> userInstalled = filterOutFolderedApps(split.get(true), privateFolderedKeys);
+        List<AppInfo> systemApps = filterOutFolderedApps(split.get(false), privateFolderedKeys);
+
+        // Add user installed apps and Private Space folders
+        position = addAppsAndFoldersWithSections(
+                userInstalled, privateFolders, position, true /* hasPrivateApps */);
         // Add system apps separator.
         if (Flags.privateSpaceSysAppsSeparation()) {
             position = mPrivateProviderManager.addSystemAppsDivider(mAdapterItems);
@@ -458,7 +481,8 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
             }
         }
         // Add system apps.
-        position = addAppsWithSections(split.get(false), position);
+        position = addAppsAndFoldersWithSections(
+                systemApps, Collections.emptyList(), position, true /* hasPrivateApps */);
 
         if (enableMovingContentIntoPrivateSpace) {
             // Look for the private space app via package and move it after header.
@@ -489,41 +513,290 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
     }
 
     private int addAppsWithSections(List<AppInfo> appList, int startPosition) {
-        String lastSectionName = null;
         boolean hasPrivateApps = false;
-        int position = startPosition;
-        if (mPrivateProviderManager != null) {
-            hasPrivateApps = appList.stream().
-                    allMatch(mPrivateProviderManager.getItemInfoMatcher());
+        if (mPrivateProviderManager != null && !appList.isEmpty()) {
+            hasPrivateApps = appList.stream()
+                    .allMatch(mPrivateProviderManager.getItemInfoMatcher());
         }
+        Set<String> folderedKeys = new HashSet<>();
+        List<DrawerFolderInfo> folders = resolveFoldersForApps(appList, folderedKeys);
+        List<AppInfo> remainingApps = filterOutFolderedApps(appList, folderedKeys);
+        return addAppsAndFoldersWithSections(remainingApps, folders, startPosition, hasPrivateApps);
+    }
+
+    private int addAppsAndFoldersWithSections(
+            List<AppInfo> appList,
+            List<DrawerFolderInfo> folders,
+            int startPosition,
+            boolean hasPrivateApps) {
+        String lastSectionName = null;
+        int position = startPosition;
         Log.d(TAG, "Adding apps with sections. HasPrivateApps: " + hasPrivateApps);
-        for (int i = 0; i < appList.size(); i++) {
-            AppInfo info = appList.get(i);
-            // Apply decorator to private apps.
-            if (hasPrivateApps) {
-                mAdapterItems.add(AdapterItem.asAppWithDecorationInfo(info,
-                        new SectionDecorationInfo(mActivityContext,
-                                getRoundRegions(i, appList.size()), true /* decorateTogether */)));
+
+        List<Object> combined = new ArrayList<>(appList.size() + folders.size());
+        combined.addAll(appList);
+        combined.addAll(folders);
+        boolean freeArrangement = DrawerFolderStore.isFreeArrangementEnabled(mActivityContext);
+        if (!folders.isEmpty() || freeArrangement) {
+            combined.sort((a, b) -> {
+                String titleA = entryTitle(a);
+                String titleB = entryTitle(b);
+                int cmp = mLabelComparator.compare(titleA, titleB);
+                if (cmp != 0) return cmp;
+                boolean aIsFolder = a instanceof DrawerFolderInfo;
+                boolean bIsFolder = b instanceof DrawerFolderInfo;
+                return Boolean.compare(bIsFolder, aIsFolder);
+            });
+        }
+
+        if (freeArrangement && !combined.isEmpty()) {
+            Map<String, Integer> customOrderIndex = buildCustomOrderIndex(combined);
+            if (!customOrderIndex.isEmpty()) {
+                combined.sort((a, b) -> {
+                    Integer idxA = customOrderIndex.get(entryOrderKey(a));
+                    Integer idxB = customOrderIndex.get(entryOrderKey(b));
+                    if (idxA != null && idxB != null) {
+                        return Integer.compare(idxA, idxB);
+                    }
+                    if (idxA != null) return -1;
+                    if (idxB != null) return 1;
+                    return 0; // Stable sort preserves alphabetical baseline for new apps.
+                });
+            }
+        }
+
+        int totalSize = combined.size();
+        for (int i = 0; i < totalSize; i++) {
+            Object entry = combined.get(i);
+            String sectionName;
+            CharSequence title;
+            if (entry instanceof DrawerFolderInfo folderInfo) {
+                if (hasPrivateApps) {
+                    mAdapterItems.add(AdapterItem.asDrawerFolderWithDecorationInfo(folderInfo,
+                            new SectionDecorationInfo(mActivityContext,
+                                    getRoundRegions(i, totalSize), true /* decorateTogether */)));
+                } else {
+                    mAdapterItems.add(AdapterItem.asDrawerFolder(folderInfo));
+                }
+                sectionName = folderInfo.getSectionName();
+                title = folderInfo.title;
             } else {
-                mAdapterItems.add(AdapterItem.asApp(info));
+                AppInfo info = (AppInfo) entry;
+                if (hasPrivateApps) {
+                    mAdapterItems.add(AdapterItem.asAppWithDecorationInfo(info,
+                            new SectionDecorationInfo(mActivityContext,
+                                    getRoundRegions(i, totalSize), true /* decorateTogether */)));
+                } else {
+                    mAdapterItems.add(AdapterItem.asApp(info));
+                }
+                sectionName = info.sectionName;
+                title = info.title;
             }
 
-            String sectionName = info.sectionName;
-            // Create a new section if the section names do not match
-            if (!sectionName.equals(lastSectionName)) {
+            if (freeArrangement) {
+                if (i == 0) {
+                    CharSequence badge = hasPrivateApps ? mPrivateProfileAppScrollerBadge : "\u2022";
+                    mFastScrollerSections.add(new FastScrollSectionInfo(badge, position));
+                }
+            } else if (sectionName != null && !sectionName.equals(lastSectionName)) {
                 Log.d(TAG, "addAppsWithSections: adding sectionName: " + sectionName
-                    + " with appInfoTitle: " + info.title);
+                        + " with title: " + title);
                 lastSectionName = sectionName;
-                // TODO(gyc)
                 boolean usePrivateAppScrollerBadge = !true/*Flags.letterFastScroller()*/ && hasPrivateApps;
                 FastScrollSectionInfo sectionInfo = new FastScrollSectionInfo(
-                        usePrivateAppScrollerBadge ?
-                                mPrivateProfileAppScrollerBadge : sectionName, position);
+                        usePrivateAppScrollerBadge
+                                ? mPrivateProfileAppScrollerBadge : sectionName, position);
                 mFastScrollerSections.add(sectionInfo);
             }
             position++;
         }
         return position;
+    }
+
+    private Map<String, Integer> buildCustomOrderIndex(List<Object> entries) {
+        Map<String, Integer> indexMap = new HashMap<>();
+        Set<UserHandle> seenUsers = new HashSet<>();
+        for (Object entry : entries) {
+            UserHandle user = entryUser(entry);
+            if (user == null || !seenUsers.add(user)) continue;
+            List<String> order = DrawerFolderStore.getCustomOrderForUser(mActivityContext, user);
+            for (int i = 0; i < order.size(); i++) {
+                indexMap.putIfAbsent(order.get(i), indexMap.size());
+            }
+        }
+        return indexMap;
+    }
+
+    @Nullable
+    private static UserHandle entryUser(Object entry) {
+        if (entry instanceof DrawerFolderInfo folderInfo) {
+            return folderInfo.user;
+        }
+        if (entry instanceof AppInfo appInfo) {
+            return appInfo.user;
+        }
+        return null;
+    }
+
+    @Nullable
+    private static String entryOrderKey(Object entry) {
+        if (entry instanceof ItemInfo itemInfo) {
+            return DrawerFolderStore.itemKeyForInfo(itemInfo);
+        }
+        return null;
+    }
+
+    private List<DrawerFolderInfo> resolveFoldersForApps(
+            List<AppInfo> sourceApps, Set<String> outFolderedKeys) {
+        if (sourceApps.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Map<UserHandle, Map<String, AppInfo>> appsByUser = new LinkedHashMap<>();
+        for (AppInfo app : sourceApps) {
+            if (app.user == null || app.componentName == null) continue;
+            appsByUser.computeIfAbsent(app.user, u -> new HashMap<>())
+                    .put(app.componentName.flattenToString(), app);
+        }
+        List<DrawerFolderInfo> resolved = new ArrayList<>();
+        for (Map.Entry<UserHandle, Map<String, AppInfo>> entry : appsByUser.entrySet()) {
+            UserHandle user = entry.getKey();
+            Map<String, AppInfo> userApps = entry.getValue();
+            List<DrawerFolder> storedFolders =
+                    DrawerFolderStore.getFoldersForUser(mActivityContext, user);
+            for (DrawerFolder folder : storedFolders) {
+                List<AppInfo> folderApps = new ArrayList<>();
+                for (String cn : folder.getComponents()) {
+                    AppInfo match = userApps.get(cn);
+                    if (match != null) {
+                        folderApps.add(match);
+                    }
+                }
+                if (!folderApps.isEmpty()) {
+                    for (AppInfo app : folderApps) {
+                        outFolderedKeys.add(folderAppKey(user, app.componentName.flattenToString()));
+                    }
+                    String sectionName = computeFolderSectionName(folder.getTitle());
+                    resolved.add(new DrawerFolderInfo(
+                            folder.getId(), folder, user, folderApps, sectionName));
+                }
+            }
+        }
+        return resolved;
+    }
+
+    private List<AppInfo> filterOutFolderedApps(List<AppInfo> apps, Set<String> folderedKeys) {
+        if (folderedKeys.isEmpty() || apps.isEmpty()) {
+            return apps;
+        }
+        List<AppInfo> filtered = new ArrayList<>(apps.size());
+        for (AppInfo app : apps) {
+            if (app.user != null && app.componentName != null
+                    && folderedKeys.contains(
+                            folderAppKey(app.user, app.componentName.flattenToString()))) {
+                continue;
+            }
+            filtered.add(app);
+        }
+        return filtered;
+    }
+
+    private String computeFolderSectionName(String title) {
+        if (title == null || title.isEmpty()) {
+            return "#";
+        }
+        if (mAlphabeticIndex == null) {
+            mAlphabeticIndex = new AlphabeticIndexCompat(mActivityContext);
+        }
+        return mAlphabeticIndex.computeSectionName(title);
+    }
+
+    private static String folderAppKey(UserHandle user, String componentName) {
+        return user.hashCode() + "|" + componentName;
+    }
+
+    private static String entryTitle(Object entry) {
+        if (entry instanceof DrawerFolderInfo folderInfo) {
+            return folderInfo.title == null ? "" : folderInfo.title.toString();
+        }
+        if (entry instanceof AppInfo appInfo) {
+            return appInfo.title == null ? "" : appInfo.title.toString();
+        }
+        return "";
+    }
+
+    @Nullable
+    public DrawerFolderInfo findDrawerFolderInfo(String folderId, UserHandle user) {
+        for (AdapterItem item : mAdapterItems) {
+            if (item.drawerFolderInfo != null
+                    && item.drawerFolderInfo.getFolderId().equals(folderId)
+                    && Objects.equals(item.drawerFolderInfo.user, user)) {
+                return item.drawerFolderInfo;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the ordered item keys (apps and drawer folders) currently displayed for [user]
+     * in the same section as [referenceKey] (or all items for [user] if [referenceKey] is null).
+     */
+    public List<String> getDisplayedOrderKeysForUser(
+            UserHandle user, @Nullable String referenceKey) {
+        int refIdx = -1;
+        if (referenceKey != null) {
+            for (int i = 0; i < mAdapterItems.size(); i++) {
+                String k = adapterItemOrderKeyForUser(mAdapterItems.get(i), user);
+                if (referenceKey.equals(k)) {
+                    refIdx = i;
+                    break;
+                }
+            }
+        }
+
+        int start = 0;
+        int end = mAdapterItems.size() - 1;
+        if (refIdx != -1) {
+            // Walk backward/forward until a structural section boundary (header/divider).
+            start = refIdx;
+            while (start > 0 && !isSectionBoundary(mAdapterItems.get(start - 1))) {
+                start--;
+            }
+            end = refIdx;
+            while (end < mAdapterItems.size() - 1 && !isSectionBoundary(mAdapterItems.get(end + 1))) {
+                end++;
+            }
+        }
+
+        List<String> keys = new ArrayList<>();
+        for (int i = start; i <= end; i++) {
+            String key = adapterItemOrderKeyForUser(mAdapterItems.get(i), user);
+            if (key != null) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    private static boolean isSectionBoundary(AdapterItem item) {
+        return BaseAllAppsAdapter.isDividerViewType(item.viewType)
+                || BaseAllAppsAdapter.isPrivateSpaceHeaderView(item.viewType)
+                || BaseAllAppsAdapter.isPrivateSpaceSysAppsDividerView(item.viewType);
+    }
+
+    @Nullable
+    private static String adapterItemOrderKeyForUser(AdapterItem item, UserHandle user) {
+        if (item.drawerFolderInfo != null && Objects.equals(item.drawerFolderInfo.user, user)) {
+            return DrawerFolderStore.itemKeyForInfo(item.drawerFolderInfo);
+        }
+        if (item.itemInfo != null
+                && !(item.itemInfo instanceof PrivateSpaceInstallAppButtonInfo)
+                && Objects.equals(item.itemInfo.user, user)
+                && (item.itemInfo.intent == null
+                        || !PrivateProfileManager.ACTION_PRIVATE_SPACE_UNLOCK.equals(
+                                item.itemInfo.intent.getAction()))) {
+            return DrawerFolderStore.itemKeyForInfo(item.itemInfo);
+        }
+        return null;
     }
 
     /**

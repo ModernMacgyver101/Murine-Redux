@@ -59,9 +59,9 @@ android {
         buildConfigField "boolean", "IS_STUDIO_BUILD", "false"
         buildConfigField "boolean", "QSB_ON_FIRST_SCREEN", "false"
         buildConfigField "boolean", "IS_DEBUG_DEVICE", "false"
-        buildConfigField "boolean", "WIDGET_ON_FIRST_SCREEN", "true"
+        buildConfigField "boolean", "WIDGET_ON_FIRST_SCREEN", "false"
         buildConfigField "boolean", "WIDGETS_ENABLED", "true"
-        buildConfigField "boolean", "NOTIFICATION_DOTS_ENABLED", "true"
+        buildConfigField "boolean", "NOTIFICATION_DOTS_ENABLED", "false"
         buildConfigField "boolean", "ANIMATE_ALL_APPS_SEARCH", "false"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -107,9 +107,9 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
 
-    // The flavor dimensions for build variants (e.g. aospWithQuickstep, aospWithoutQuickstep)
+    // The flavor dimensions for build variants (e.g. aospWithoutQuickstepDockerMinimal, aospWithoutQuickstepDockerRich)
     // See: https://developer.android.com/studio/build/build-variants#flavor-dimensions
-    flavorDimensions = ["app", "recents"]
+    flavorDimensions = ["app", "recents", "docker"]
 
     productFlavors {
         aosp {
@@ -135,6 +135,17 @@ android {
             dimension "recents"
             isDefault = true
         }
+
+        dockerMinimal {
+            dimension "docker"
+            isDefault = true
+            buildConfigField "boolean", "DOCKER_RICH_NOTIFICATIONS", "false"
+        }
+
+        dockerRich {
+            dimension "docker"
+            buildConfigField "boolean", "DOCKER_RICH_NOTIFICATIONS", "true"
+        }
     }
 
     sourceSets {
@@ -153,29 +164,9 @@ android {
             }
         }
 
-        //androidTest {
-        //    res.srcDirs = ['tests/res']
-        //    java.srcDirs = ['tests/src', 'tests/tapl']
-        //    manifest.srcFile "tests/AndroidManifest-common.xml"
-        //}
-//
-        //androidTestDebug {
-        //    manifest.srcFile "tests/AndroidManifest.xml"
-        //}
-
         aosp {
             java.srcDirs = [/*'src_flags',*/ 'src_shortcuts_overrides']
             kotlin.directories.addAll([/*'src_flags',*/ 'src_shortcuts_overrides'])
-        }
-
-        aospWithoutQuickstep {
-            java.srcDirs = ['src_no_quickstep']
-            kotlin.directories.addAll(['src_no_quickstep'])
-            manifest.srcFile "AndroidManifest.xml"
-        }
-
-        aospWithQuickstep {
-            manifest.srcFile "quickstep/AndroidManifest-launcher.xml"
         }
 
         l3go {
@@ -185,16 +176,10 @@ android {
             manifest.srcFile "go/AndroidManifest.xml"
         }
 
-        l3goWithoutQuickstepDebug {
-            manifest.srcFile "AndroidManifest.xml"
-        }
-
-        l3goWithQuickstepDebug {
-            manifest.srcFile "quickstep/AndroidManifest-launcher.xml"
-        }
-
         withoutQuickstep {
-            //java.srcDirs = ['src_ui_overrides']
+            java.srcDirs = ['src_no_quickstep']
+            kotlin.directories.addAll(['src_no_quickstep'])
+            manifest.srcFile "AndroidManifest.xml"
         }
 
         withQuickstep {
@@ -202,6 +187,17 @@ android {
             java.srcDirs = ['quickstep/src', 'quickstep/recents_ui_overrides/src', 'quickstep/src_protolog', 'quickstep/dagger']
             kotlin.directories.addAll(['quickstep/src', 'quickstep/recents_ui_overrides/src', 'quickstep/src_protolog', 'quickstep/dagger'])
             manifest.srcFile "quickstep/AndroidManifest.xml"
+        }
+
+        dockerMinimal {
+            java.srcDirs = ['src_docker_minimal']
+            kotlin.directories.addAll(['src_docker_minimal'])
+        }
+
+        dockerRich {
+            java.srcDirs = ['src_docker_rich']
+            kotlin.directories.addAll(['src_docker_rich'])
+            manifest.srcFile "src_docker_rich/AndroidManifest.xml"
         }
     }
     buildFeatures {
@@ -343,9 +339,8 @@ dependencies {
     //implementation libs.intuit.sdp
     implementation 'com.github.alesimula:murine-sdp:1.1.3' // fork of com.intuit.sdp, @fraction/_008sdp
 
-    // Use the crash recovery library even for release (it's negligibly light)
-    implementation 'com.github.alesimula.Recovery:recovery:1.0.7' // injected in LauncherApplication.java
-    implementation 'com.github.alesimula:murine-aircompressor:2.0.16'
+    // Crash recovery (Recovery) and archive compression (murine-aircompressor) removed
+    // to minimize third-party supply-chain and data-exfiltration attack surface.
 
     withQuickstepApi libs.lottie
     implementation libs.dagger

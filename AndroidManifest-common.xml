@@ -35,9 +35,7 @@
     <!--uses-permission android:name="android.permission.SET_WALLPAPER" /-->
     <uses-permission android:name="android.permission.SET_WALLPAPER_HINTS" />
     <uses-permission android:name="android.permission.BIND_APPWIDGET" />
-    <!--uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" /-->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <!--uses-permission android:name="android.permission.READ_DEVICE_CONFIG" /-->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.LOCK_APPS" />
@@ -45,24 +43,47 @@
     <!-- for rotating surface by arbitrary degree -->
     <!--uses-permission android:name="android.permission.ROTATE_SURFACE_FLINGER" /-->
     <!--uses-permission android:name="android.permission.WAKEUP_SURFACE_FLINGER" /-->
-    <!-- Only used by the AOSP debug crash notifier though NotificationManager in Launcher.java (IS_DEBUG_DEVICE, always false) -->
-    <!--uses-permission android:name="android.permission.POST_NOTIFICATIONS" /-->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
+    <!-- Persistent Desktop Mode overlay & on-top window controls -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- File Manager & shared storage permissions for desktop user/home/ & directory shortcuts -->
+    <uses-permission
+        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
+    <!-- Ensure no transitive dependency can ever inject INTERNET or REQUEST_DELETE_PACKAGES -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
+
     <!--
-    Permissions required for read/write access to the workspace data. These permission name
-    should not conflict with that defined in other apps, as such an app should embed its package
-    name in the permissions. eq com.mypackage.permission.READ_SETTINGS
+    Permissions required for read/write access to the workspace data. Restricted to signature-only
+    protection level (never signatureOrSystem).
     -->
     <permission
         android:name="${applicationId}.permission.READ_SETTINGS"
-        android:protectionLevel="signatureOrSystem"
+        android:protectionLevel="signature"
         android:label="@string/permlab_read_settings"
         android:description="@string/permdesc_read_settings"/>
     <permission
         android:name="${applicationId}.permission.WRITE_SETTINGS"
-        android:protectionLevel="signatureOrSystem"
+        android:protectionLevel="signature"
         android:label="@string/permlab_write_settings"
         android:description="@string/permdesc_write_settings"/>
 
@@ -70,16 +91,14 @@
     <uses-permission android:name="${applicationId}.permission.WRITE_SETTINGS" />
 
     <application
-        android:backupAgent="com.android.launcher3.LauncherBackupAgent"
         android:name="com.android.launcher3.LauncherApplication"
-        android:fullBackupOnly="true"
-        android:backupInForeground="true"
+        android:allowBackup="false"
         android:fullBackupContent="@xml/backupscheme"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/derived_app_name"
         android:largeHeap="@bool/config_largeHeap"
-        android:restoreAnyVersion="true"
         android:supportsRtl="true" >
 
         <meta-data
@@ -89,7 +108,7 @@
         <!-- Intent received when a session is committed -->
         <receiver
             android:name="com.android.launcher3.SessionCommitReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.content.pm.action.SESSION_COMMITTED" />
             </intent-filter>
@@ -97,33 +116,11 @@
 
         <!-- Intent received used to initialize a restored widget -->
         <receiver android:name="com.android.launcher3.AppWidgetsRestoredReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_HOST_RESTORED"/>
             </intent-filter>
         </receiver>
-
-        <service
-            android:name="com.android.launcher3.notification.NotificationListener"
-            android:label="@string/notification_dots_service_title"
-            android:exported="true"
-            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
-            <intent-filter>
-                <action android:name="android.service.notification.NotificationListenerService" />
-            </intent-filter>
-        </service>
-
-        <service
-            android:name="app.murinelauncher.service.MurineAccessibilityService"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/murine_accessibility_service" />
-        </service>
 
         <service
             android:name="com.android.launcher3.compat.WallpaperManagerCompatVL$ColorExtractionService"
@@ -151,7 +148,7 @@
             android:theme="@style/AddItemActivityTheme"
             android:excludeFromRecents="true"
             android:autoRemoveFromRecents="true"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
                 <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
@@ -159,14 +156,13 @@
         </activity>
 
         <!--
-        The settings provider contains Home's data, like the workspace favorites. The permissions
-        should be changed to what is defined above. The authorities should also be changed to
-        represent the package name.
+        The settings provider contains Home's data, like the workspace favorites.
+        Locked down to internal-only access (android:exported="false").
         -->
         <provider
             android:name="com.android.launcher3.LauncherProvider"
             android:authorities="${applicationId}.settings"
-            android:exported="true"
+            android:exported="false"
             android:writePermission="${applicationId}.permission.WRITE_SETTINGS"
             android:readPermission="${applicationId}.permission.READ_SETTINGS" />
 
@@ -175,7 +171,7 @@
             android:name="com.android.launcher3.graphics.LauncherCustomizationProvider"
             android:authorities="${applicationId}.grid_control"
             android:permission="android.permission.BIND_WALLPAPER"
-            android:exported="true" />
+            android:exported="false" />
 
         <!--
         The settings activity. To extend point settings_fragment_name to appropriate fragment class
@@ -184,7 +180,7 @@
             android:name="com.android.launcher3.settings.SettingsActivity"
             android:label="@string/settings_button_text"
             android:theme="@style/HomeSettings.Theme"
-            android:exported="true"
+            android:exported="false"
             android:autoRemoveFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
@@ -192,39 +188,39 @@
             </intent-filter>
         </activity>
 
-        <!-- A shape from the website's icon shape editor (see CustomIconShape) -->
+        <!-- Custom icon shape import activity locked down to non-exported -->
         <activity
             android:name="app.murinelauncher.settings.icons.CustomIconShape$ImportActivity"
             android:theme="@android:style/Theme.NoDisplay"
             android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="murine-home" android:host="icon-shape" />
-            </intent-filter>
-        </activity>
+            android:exported="false" />
 
         <provider
             android:name="com.android.launcher3.testing.TestInformationProvider"
             android:authorities="${applicationId}.TestInfo"
             android:readPermission="android.permission.WRITE_SECURE_SETTINGS"
             android:writePermission="android.permission.WRITE_SECURE_SETTINGS"
-            android:exported="true"
+            android:exported="false"
             android:enabled="false" />
 
         <!--
-        Launcher activity for secondary display
+        Launcher activity for secondary display (CATEGORY_SECONDARY_HOME entry point).
+        IMPORTANT: Android's RootWindowContainer explicitly rejects singleTask/singleInstance
+        for CATEGORY_SECONDARY_HOME; launchMode MUST remain singleTop so Android 17 Desktop Mode
+        activates SecondaryDisplayLauncher on external displays.
         -->
         <activity
             android:name="com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher"
             android:theme="@style/AppTheme"
             android:launchMode="singleTop"
+            android:stateNotNeeded="true"
+            android:resizeableActivity="true"
+            android:resumeWhilePausing="true"
+            android:configChanges="keyboard|keyboardHidden|mcc|mnc|navigation|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
             android:exported="true"
-            android:enabled="true">
+            android:enabled="false">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.SECONDARY_HOME" />
@@ -232,11 +228,42 @@
             </intent-filter>
         </activity>
 
+        <!--
+        Persistent on-top external-display overlay service keeping Murine Desktop controls
+        (Desktop return, Start Menu, Snap Layouts bar, and File Manager) accessible on top of
+        running apps.
+        -->
+        <service
+            android:name="app.murinelauncher.dockermode.DesktopOverlayService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Persistent external-display desktop overlay bar and window snap layouts controller" />
+        </service>
+
+        <!-- Scoped, non-exported FileProvider for opening desktop files & user/home entries -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.desktop.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/desktop_file_paths" />
+        </provider>
+
         <!-- Disable eager initialization of Jetpack libraries. See bug 197780098. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             tools:node="remove" />
+
+        <!-- Lock down transitive AndroidX ProfileInstallReceiver so only HOME / SECONDARY_HOME are exported -->
+        <receiver
+            android:name="androidx.profileinstaller.ProfileInstallReceiver"
+            android:exported="false"
+            tools:replace="android:exported" />
 
         <property
             android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_SPLITS_ENABLED"

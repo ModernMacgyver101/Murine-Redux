@@ -12,7 +12,7 @@ enum class GlanceProvider {
 
     /** The launcher's name, or the provider app's own (localized) one. */
     fun getLabel(context: Context): CharSequence = when (this) {
-        LAUNCHER -> context.getString(R.string.app_name)
+        LAUNCHER -> context.getString(R.string.derived_app_name)
         GOOGLE -> runCatching {
             context.packageManager.run { getApplicationLabel(getApplicationInfo(SmartspaceMode.GOOGLE_SMARTSPACE_PACKAGE, 0)) }
         }.getOrDefault("Google") // Not installed: shown disabled anyway

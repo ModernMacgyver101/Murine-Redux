@@ -100,11 +100,14 @@ import com.android.launcher3.logger.LauncherAtom;
 import com.android.launcher3.logging.InstanceId;
 import com.android.launcher3.logging.StatsLogManager;
 import com.android.launcher3.logging.StatsLogManager.LauncherEvent;
+import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.AppPairInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.model.data.WorkspaceItemInfo;
+import app.murinelauncher.drawerfolders.DrawerFolderInfo;
+import app.murinelauncher.drawerfolders.DrawerFolderStore;
 import com.android.launcher3.pageindicators.PageIndicator;
 import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.statemanager.StateManager.StateHandler;
@@ -525,7 +528,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (mAccessibilityDragListener != null) {
             mAccessibilityDragListener.onDragStart(dragObject, options);
         }
-        if (!mLauncher.isInState(EDIT_MODE)) {
+        if (!mLauncher.isInState(EDIT_MODE)
+                && !mLauncher.getAppsView().shouldStayInAllAppsForDrag(dragObject)) {
             mLauncher.getStateManager().goToState(SPRING_LOADED);
         }
         mStatsLogManager.logger().withItemInfo(dragObject.dragInfo)
@@ -1786,7 +1790,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
         if (child instanceof BubbleTextView) {
             BubbleTextView btv = (BubbleTextView) child;
-            if (!dragOptions.isAccessibleDrag) {
+            if (!dragOptions.isAccessibleDrag && dragOptions.preDragCondition == null) {
                 dragOptions.preDragCondition = btv.startLongPressAction();
             }
             if (btv.isDisplaySearchResult()) {
@@ -2946,6 +2950,48 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             }
             animateWidgetDrop(info, cellLayout, d.dragView, onAnimationCompleteRunnable,
                     animationStyle, finalView, true);
+        } else if (info instanceof DrawerFolderInfo drawerFolderInfo) {
+            // Copying a Personal or Work App Drawer folder onto the Home screen.
+            mLauncher.getStateManager().goToState(NORMAL, SPRING_LOADED_EXIT_DELAY);
+            if (DrawerFolderStore.isPrivateProfile(mLauncher, drawerFolderInfo.user)
+                    || drawerFolderInfo.getApps().isEmpty()) {
+                d.deferDragViewCleanupPostAnimation = false;
+                return;
+            }
+            if (touchXY != null) {
+                mTargetCell = cellLayout.performReorder((int) mDragViewVisualCenter[0],
+                        (int) mDragViewVisualCenter[1], 1, 1, 1, 1,
+                        null, mTargetCell, null, CellLayout.MODE_ON_DROP_EXTERNAL);
+            } else {
+                cellLayout.findCellForSpan(mTargetCell, 1, 1);
+            }
+            if (mTargetCell[0] < 0 || mTargetCell[1] < 0) {
+                d.deferDragViewCleanupPostAnimation = false;
+                onNoCellFound(cellLayout, info, d.logInstanceId);
+                return;
+            }
+
+            FolderIcon folderIcon = mLauncher.addFolder(
+                    cellLayout, container, screenId, mTargetCell[0], mTargetCell[1]);
+            folderIcon.mInfo.setTitle(
+                    drawerFolderInfo.getFolder().getTitle(), mLauncher.getModelWriter());
+            int rank = 0;
+            for (AppInfo app : drawerFolderInfo.getApps()) {
+                WorkspaceItemInfo shortcut = app.makeWorkspaceItem(mLauncher);
+                folderIcon.getFolder().addFolderContent(shortcut, rank++, false /* animate */);
+            }
+            folderIcon.onItemsChanged(false /* animate */);
+            cellLayout.onDropChild(folderIcon);
+            cellLayout.getShortcutsAndWidgets().measureChild(folderIcon);
+
+            if (d.dragView != null) {
+                setFinalTransitionTransform();
+                mLauncher.getDragLayer().animateViewIntoPosition(d.dragView, folderIcon, this);
+                resetTransitionTransform();
+            }
+            mStatsLogManager.logger().withItemInfo(folderIcon.mInfo)
+                    .withInstanceId(d.logInstanceId)
+                    .log(LauncherEvent.LAUNCHER_ITEM_DROP_COMPLETED);
         } else {
             // This is for other drag/drop cases, like dragging from All Apps
             mLauncher.getStateManager().goToState(NORMAL, SPRING_LOADED_EXIT_DELAY);

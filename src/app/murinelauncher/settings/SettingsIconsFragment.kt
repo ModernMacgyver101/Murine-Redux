@@ -34,7 +34,8 @@ public final class SettingsIconsFragment: AbstractSettingsFragment() {
 
     override fun initPreference(preference: Preference, info: DisplayController.Info): Boolean {
         when (preference.key) {
-            NOTIFICATION_DOTS_PREFERENCE_KEY -> return BuildConfig.NOTIFICATION_DOTS_ENABLED
+            NOTIFICATION_DOTS_PREFERENCE_KEY,
+            NOTIFICATION_BADGE_COUNT_KEY -> return BuildConfig.NOTIFICATION_DOTS_ENABLED
             ICON_SHAPE_KEY -> {
                 preference as RadioGroupPreference
                 preference.asEnum(ShapesProvider.IconShape::class.java).apply {

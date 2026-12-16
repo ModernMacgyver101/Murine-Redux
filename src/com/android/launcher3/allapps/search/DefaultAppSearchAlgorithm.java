@@ -96,7 +96,8 @@ public class DefaultAppSearchAlgorithm implements SearchAlgorithm<AdapterItem> {
         final UserCache userCache = UserCache.INSTANCE.get(context);
 
         return apps.stream()
-                .filter(info -> !(userCache.getUserInfo(info.user).isPrivate() && userManager.isQuietModeEnabled(info.user)))
+                .filter(info -> !(userCache.getUserInfo(info.user).isPrivate()
+                        && (userManager.isQuietModeEnabled(info.user) || !userManager.isUserUnlocked(info.user))))
                 .filter(info -> StringMatcherUtility.matches(queryTextLower, info.title.toString(), matcher));
     }
 

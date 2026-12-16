@@ -36,6 +36,7 @@ import android.content.pm.ShortcutInfo;
 import android.database.Cursor;
 import android.database.sqlite.SQLiteException;
 import android.os.Looper;
+import android.os.Process;
 import android.os.UserHandle;
 import android.text.TextUtils;
 import android.util.Log;
@@ -136,6 +137,17 @@ public class IconCache extends BaseIconCache {
         mCancelledTask.cancel();
 
         lifecycle.addCloseable(this::close);
+
+        // Scrub any legacy work/private profile rows from the shared SQLite icon cache.
+        workerHandler.post(() ->
+                purgeNonPersistedUsersFromDb(getSerialNumberForUser(Process.myUserHandle())));
+    }
+
+    @Override
+    public boolean shouldPersistToDb(@NonNull UserHandle user) {
+        // Keep work profile and Private Space metadata strictly in memory; never persist
+        // cross-profile labels or icons to the shared SQLite database.
+        return Process.myUserHandle().equals(user);
     }
 
     @Override
@@ -453,40 +465,44 @@ public class IconCache extends BaseIconCache {
             Map<ComponentName, List<IconRequestInfo<T>>> duplicateIconRequestsMap) {
         Trace.beginSection("loadIconSubsectionWithDatabase");
         CacheLookupFlag lookupFlag = DEFAULT_LOOKUP_FLAG.withUseLowRes(sectionKey.second);
-        try (Cursor c = createBulkQueryCursor(
-                filteredList,
-                /* user = */ sectionKey.first,
-                lookupFlag)) {
-            // Database title and icon loading
-            int componentNameColumnIndex = c.getColumnIndexOrThrow(COLUMN_COMPONENT);
-            while (c.moveToNext()) {
-                ComponentName cn = ComponentName.unflattenFromString(
-                        c.getString(componentNameColumnIndex));
-                List<IconRequestInfo<T>> duplicateIconRequests =
-                        duplicateIconRequestsMap.get(cn);
+        if (shouldPersistToDb(sectionKey.first)) {
+            try (Cursor c = createBulkQueryCursor(
+                    filteredList,
+                    /* user = */ sectionKey.first,
+                    lookupFlag)) {
+                // Database title and icon loading
+                int componentNameColumnIndex = c.getColumnIndexOrThrow(COLUMN_COMPONENT);
+                while (c.moveToNext()) {
+                    ComponentName cn = ComponentName.unflattenFromString(
+                            c.getString(componentNameColumnIndex));
+                    List<IconRequestInfo<T>> duplicateIconRequests =
+                            duplicateIconRequestsMap.get(cn);
 
-                if (cn != null) {
-                    if (duplicateIconRequests != null) {
-                        CacheEntry entry = cacheLocked(
-                                cn,
-                                /* user = */ sectionKey.first,
-                                () -> duplicateIconRequests.get(0).launcherActivityInfo,
-                                LauncherActivityCachingLogic.INSTANCE,
-                                lookupFlag,
-                                c);
+                    if (cn != null) {
+                        if (duplicateIconRequests != null) {
+                            CacheEntry entry = cacheLocked(
+                                    cn,
+                                    /* user = */ sectionKey.first,
+                                    () -> duplicateIconRequests.get(0).launcherActivityInfo,
+                                    LauncherActivityCachingLogic.INSTANCE,
+                                    lookupFlag,
+                                    c);
 
-                        for (IconRequestInfo<T> iconRequest : duplicateIconRequests) {
-                            applyCacheEntry(entry, iconRequest.itemInfo);
+                            for (IconRequestInfo<T> iconRequest : duplicateIconRequests) {
+                                applyCacheEntry(entry, iconRequest.itemInfo);
+                            }
+                        } else {
+                            Log.e(TAG, "Found entry in icon database but no main activity "
+                                    + "entry for cn: " + cn);
                         }
-                    } else {
-                        Log.e(TAG, "Found entry in icon database but no main activity "
-                                + "entry for cn: " + cn);
                     }
                 }
+            } catch (SQLiteException e) {
+                Log.d(TAG, "Error reading icon cache", e);
+            } finally {
+                Trace.endSection();
             }
-        } catch (SQLiteException e) {
-            Log.d(TAG, "Error reading icon cache", e);
-        } finally {
+        } else {
             Trace.endSection();
         }
 

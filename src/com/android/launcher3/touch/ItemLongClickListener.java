@@ -205,8 +205,11 @@ public class ItemLongClickListener {
         }
         logger.log(LAUNCHER_ALLAPPS_ITEM_LONG_PRESSED);
 
-        // Home screen locked: show the popup but never drag the app out of the drawer.
-        if (!launcher.isDraggingEnabled()) {
+        // Home screen locked: allow in-drawer folder drag for drawer apps, otherwise show popup only.
+        boolean allowInDrawerFolderDrag = launcher.isInState(ALL_APPS)
+                && !launcher.getAppsView().isSearching()
+                && v.getTag() instanceof AppInfo;
+        if (!launcher.isDraggingEnabled() && !allowInDrawerFolderDrag) {
             showPopupWithoutDrag(v);
             return true;
         }

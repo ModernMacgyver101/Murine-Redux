@@ -39,11 +39,22 @@ import android.widget.TextView;
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.android.launcher3.BaseActivity;
 import com.android.launcher3.BubbleTextView;
+import com.android.launcher3.DropTarget;
+import com.android.launcher3.Launcher;
 import com.android.launcher3.R;
 import com.android.launcher3.allapps.search.SearchAdapterProvider;
+import com.android.launcher3.dragndrop.DragController;
+import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.model.data.AppInfo;
+import com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher;
 import com.android.launcher3.views.ActivityContext;
+
+import app.murinelauncher.drawerfolders.DrawerFolderDialog;
+import app.murinelauncher.drawerfolders.DrawerFolderIconDrawable;
+import app.murinelauncher.drawerfolders.DrawerFolderInfo;
+import app.murinelauncher.drawerfolders.DrawerFolderStore;
 
 /**
  * Adapter for all the apps.
@@ -67,11 +78,12 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
     public static final int VIEW_TYPE_PRIVATE_SPACE_HEADER = 1 << 6;
     public static final int VIEW_TYPE_PRIVATE_SPACE_SYS_APPS_DIVIDER = 1 << 7;
     public static final int VIEW_TYPE_BOTTOM_VIEW_TO_SCROLL_TO = 1 << 8;
-    public static final int NEXT_ID = 9;
+    public static final int VIEW_TYPE_DRAWER_FOLDER = 1 << 9;
+    public static final int NEXT_ID = 10;
 
     // Common view type masks
     public static final int VIEW_TYPE_MASK_DIVIDER = VIEW_TYPE_ALL_APPS_DIVIDER;
-    public static final int VIEW_TYPE_MASK_ICON = VIEW_TYPE_ICON;
+    public static final int VIEW_TYPE_MASK_ICON = VIEW_TYPE_ICON | VIEW_TYPE_DRAWER_FOLDER;
 
     public static final int VIEW_TYPE_MASK_PRIVATE_SPACE_HEADER =
             VIEW_TYPE_PRIVATE_SPACE_HEADER;
@@ -107,6 +119,8 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
         public int rowAppIndex;
         // The associated ItemInfoWithIcon for the item
         public AppInfo itemInfo = null;
+        // The associated DrawerFolderInfo for an App Drawer folder item
+        public DrawerFolderInfo drawerFolderInfo = null;
         // Private App Decorator
         public SectionDecorationInfo decorationInfo = null;
         public AdapterItem(int viewType) {
@@ -129,14 +143,34 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
             return item;
         }
 
+        /**
+         * Factory method for App Drawer folder AdapterItem
+         */
+        public static AdapterItem asDrawerFolder(DrawerFolderInfo folderInfo) {
+            AdapterItem item = new AdapterItem(VIEW_TYPE_DRAWER_FOLDER);
+            item.drawerFolderInfo = folderInfo;
+            return item;
+        }
+
+        public static AdapterItem asDrawerFolderWithDecorationInfo(DrawerFolderInfo folderInfo,
+                SectionDecorationInfo decorationInfo) {
+            AdapterItem item = asDrawerFolder(folderInfo);
+            item.decorationInfo = decorationInfo;
+            return item;
+        }
+
         protected boolean isCountedForAccessibility() {
-            return viewType == VIEW_TYPE_ICON;
+            return viewType == VIEW_TYPE_ICON || viewType == VIEW_TYPE_DRAWER_FOLDER;
         }
 
         /**
          * Returns true if the items represent the same object
          */
         public boolean isSameAs(AdapterItem other) {
+            if (viewType == VIEW_TYPE_DRAWER_FOLDER && other.viewType == VIEW_TYPE_DRAWER_FOLDER) {
+                return drawerFolderInfo != null && other.drawerFolderInfo != null
+                        && drawerFolderInfo.getFolderId().equals(other.drawerFolderInfo.getFolderId());
+            }
             return (other.viewType == viewType) && (other.getClass() == getClass());
         }
 
@@ -145,7 +179,8 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
          * as well. Returning true will prevent redrawing of thee item.
          */
         public boolean isContentSame(AdapterItem other) {
-            return itemInfo == null && other.itemInfo == null;
+            return itemInfo == null && other.itemInfo == null
+                    && drawerFolderInfo == null && other.drawerFolderInfo == null;
         }
 
         @Nullable
@@ -225,10 +260,94 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
                 icon.setOnFocusChangeListener(mIconFocusListener);
                 icon.setOnClickListener(mOnIconClickListener);
                 icon.setOnLongClickListener(mOnIconLongClickListener);
+                if (mActivityContext instanceof SecondaryDisplayLauncher) {
+                    icon.setFocusable(true);
+                    icon.setBackgroundResource(R.drawable.docker_focus_ring_bg);
+                }
                 // Ensure the all apps icon height matches the workspace icons in portrait mode.
                 icon.getLayoutParams().height =
                         mActivityContext.getDeviceProfile().allAppsCellHeightPx;
                 return new ViewHolder(icon);
+            case VIEW_TYPE_DRAWER_FOLDER:
+                int folderLayout = mActivityContext.getDeviceProfile().inv.enableTwoLinesInAllApps
+                        ? R.layout.all_apps_icon_twoline : R.layout.all_apps_icon;
+                BubbleTextView folderIcon = (BubbleTextView) mLayoutInflater.inflate(
+                        folderLayout, parent, false);
+                folderIcon.setLongPressTimeoutFactor(1f);
+                folderIcon.setOnFocusChangeListener(mIconFocusListener);
+                if (mActivityContext instanceof SecondaryDisplayLauncher) {
+                    folderIcon.setFocusable(true);
+                    folderIcon.setBackgroundResource(R.drawable.docker_focus_ring_bg);
+                }
+                folderIcon.setOnClickListener(v -> {
+                    if (v.getTag() instanceof DrawerFolderInfo folderInfo
+                            && mActivityContext instanceof BaseActivity activity) {
+                        DrawerFolderDialog.show(activity, folderInfo);
+                    }
+                });
+                folderIcon.setOnLongClickListener(v -> {
+                    if (v.getTag() instanceof DrawerFolderInfo folderInfo) {
+                        if (mActivityContext instanceof Launcher launcher) {
+                            boolean canCopyToHome = launcher.isDraggingEnabled()
+                                    && !DrawerFolderStore.isPrivateProfile(launcher, folderInfo.user);
+                            boolean canDragFolder =
+                                    DrawerFolderStore.isFreeArrangementEnabled(launcher) || canCopyToHome;
+                            if (canDragFolder
+                                    && !launcher.getAppsView().isSearching()
+                                    && !launcher.getDragController().isDragging()
+                                    && !launcher.isWorkspaceLocked()) {
+                                v.cancelLongPress();
+                                final DragController<?> dragController = launcher.getDragController();
+                                dragController.addDragListener(new DragController.DragListener() {
+                                    @Override
+                                    public void onDragStart(
+                                            DropTarget.DragObject dragObject, DragOptions options) {
+                                        v.setVisibility(View.INVISIBLE);
+                                    }
+
+                                    @Override
+                                    public void onDragEnd() {
+                                        v.setVisibility(View.VISIBLE);
+                                        dragController.removeDragListener(this);
+                                    }
+                                });
+                                int thresholdPx = launcher.getResources().getDimensionPixelSize(
+                                        R.dimen.deep_shortcuts_start_drag_threshold);
+                                DragOptions dragOptions = new DragOptions();
+                                dragOptions.preDragCondition = new DragOptions.PreDragCondition() {
+                                    @Override
+                                    public boolean shouldStartDrag(double distanceDragged) {
+                                        return distanceDragged > thresholdPx;
+                                    }
+
+                                    @Override
+                                    public void onPreDragStart(DropTarget.DragObject dragObject) { }
+
+                                    @Override
+                                    public void onPreDragEnd(
+                                            DropTarget.DragObject dragObject, boolean dragStarted) {
+                                        if (!dragStarted) {
+                                            DrawerFolderDialog.showFolderOptionsMenu(
+                                                    launcher, v, folderInfo);
+                                        }
+                                    }
+                                };
+                                launcher.getWorkspace().beginDragShared(
+                                        v, launcher.getAppsView(), dragOptions);
+                                return false;
+                            }
+                            DrawerFolderDialog.showFolderOptionsMenu(launcher, v, folderInfo);
+                            return true;
+                        } else if (mActivityContext instanceof BaseActivity activity) {
+                            DrawerFolderDialog.showFolderOptionsMenu(activity, v, folderInfo);
+                            return true;
+                        }
+                    }
+                    return false;
+                });
+                folderIcon.getLayoutParams().height =
+                        mActivityContext.getDeviceProfile().allAppsCellHeightPx;
+                return new ViewHolder(folderIcon);
             case VIEW_TYPE_EMPTY_SEARCH:
                 return new ViewHolder(mLayoutInflater.inflate(R.layout.all_apps_empty_search,
                         parent, false));
@@ -296,6 +415,43 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
                 }
                 // Allows pressing enter to open first search result
                 if (position == 0 && mApps.hasSearchResults()) mAdapterProvider.onBindView(holder, position);
+                break;
+            }
+            case VIEW_TYPE_DRAWER_FOLDER: {
+                AdapterItem adapterItem = mApps.getAdapterItems().get(position);
+                BubbleTextView icon = (BubbleTextView) holder.itemView;
+                icon.reset();
+                DrawerFolderInfo folderInfo = adapterItem.drawerFolderInfo;
+                if (folderInfo != null) {
+                    DrawerFolderIconDrawable drawable = new DrawerFolderIconDrawable(
+                            mActivityContext,
+                            folderInfo,
+                            mActivityContext.getDeviceProfile().allAppsIconSizePx);
+                    icon.applyIconAndLabel(drawable, folderInfo.getFolder().getTitle());
+                    if (mActivityContext.getDeviceProfile().inv.enableTwoLinesInAllApps) {
+                        icon.setMaxLines(2);
+                    }
+                    icon.setTag(folderInfo);
+                }
+                icon.setOnFocusChangeListener(mIconFocusListener);
+                PrivateProfileManager privateProfileManager = mApps.getPrivateProfileManager();
+                if (privateProfileManager != null) {
+                    boolean isPrivateSpaceItem =
+                            privateProfileManager.isPrivateSpaceItem(adapterItem);
+                    if (icon.getAlpha() == 0 || icon.getAlpha() == 1) {
+                        icon.setAlpha(isPrivateSpaceItem
+                                && privateProfileManager.isStateTransitioning()
+                                && (privateProfileManager.isScrolling()
+                                    || privateProfileManager.getReadyToAnimate())
+                                && privateProfileManager.getCurrentState() == STATE_ENABLED
+                                ? 0 : 1);
+                    }
+                    if (privateProfileManager.getCurrentState() == STATE_DISABLED
+                            && isPrivateSpaceItem) {
+                        adapterItem.decorationInfo = null;
+                        icon.setVisibility(GONE);
+                    }
+                }
                 break;
             }
             case VIEW_TYPE_EMPTY_SEARCH: {
