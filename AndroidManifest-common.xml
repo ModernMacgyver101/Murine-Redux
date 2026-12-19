@@ -46,28 +46,6 @@
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
-    <!-- Persistent Desktop Mode overlay & on-top window controls -->
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.REORDER_TASKS" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-
-    <!-- File Manager & shared storage permissions for desktop user/home/ & directory shortcuts -->
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-
     <!-- Ensure no transitive dependency can ever inject INTERNET or REQUEST_DELETE_PACKAGES -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" tools:node="remove" />
@@ -205,61 +183,13 @@
             android:exported="false"
             android:enabled="false" />
 
-        <!--
-        Launcher activity for secondary display (CATEGORY_SECONDARY_HOME entry point).
-        IMPORTANT: Android's RootWindowContainer explicitly rejects singleTask/singleInstance
-        for CATEGORY_SECONDARY_HOME; launchMode MUST remain singleTop so Android 17 Desktop Mode
-        activates SecondaryDisplayLauncher on external displays.
-        -->
-        <activity
-            android:name="com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher"
-            android:theme="@style/AppTheme"
-            android:launchMode="singleTop"
-            android:stateNotNeeded="true"
-            android:resizeableActivity="true"
-            android:resumeWhilePausing="true"
-            android:configChanges="keyboard|keyboardHidden|mcc|mnc|navigation|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode"
-            android:exported="true"
-            android:enabled="false">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.SECONDARY_HOME" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
-        </activity>
-
-        <!--
-        Persistent on-top external-display overlay service keeping Murine Desktop controls
-        (Desktop return, Start Menu, Snap Layouts bar, and File Manager) accessible on top of
-        running apps.
-        -->
-        <service
-            android:name="app.murinelauncher.dockermode.DesktopOverlayService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Persistent external-display desktop overlay bar and window snap layouts controller" />
-        </service>
-
-        <!-- Scoped, non-exported FileProvider for opening desktop files & user/home entries -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.desktop.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/desktop_file_paths" />
-        </provider>
-
         <!-- Disable eager initialization of Jetpack libraries. See bug 197780098. -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             tools:node="remove" />
 
-        <!-- Lock down transitive AndroidX ProfileInstallReceiver so only HOME / SECONDARY_HOME are exported -->
+        <!-- Lock down transitive AndroidX ProfileInstallReceiver so only HOME is exported -->
         <receiver
             android:name="androidx.profileinstaller.ProfileInstallReceiver"
             android:exported="false"

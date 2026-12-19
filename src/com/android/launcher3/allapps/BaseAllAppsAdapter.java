@@ -48,7 +48,6 @@ import com.android.launcher3.allapps.search.SearchAdapterProvider;
 import com.android.launcher3.dragndrop.DragController;
 import com.android.launcher3.dragndrop.DragOptions;
 import com.android.launcher3.model.data.AppInfo;
-import com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher;
 import com.android.launcher3.views.ActivityContext;
 
 import app.murinelauncher.drawerfolders.DrawerFolderDialog;
@@ -260,10 +259,6 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
                 icon.setOnFocusChangeListener(mIconFocusListener);
                 icon.setOnClickListener(mOnIconClickListener);
                 icon.setOnLongClickListener(mOnIconLongClickListener);
-                if (mActivityContext instanceof SecondaryDisplayLauncher) {
-                    icon.setFocusable(true);
-                    icon.setBackgroundResource(R.drawable.docker_focus_ring_bg);
-                }
                 // Ensure the all apps icon height matches the workspace icons in portrait mode.
                 icon.getLayoutParams().height =
                         mActivityContext.getDeviceProfile().allAppsCellHeightPx;
@@ -275,10 +270,6 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
                         folderLayout, parent, false);
                 folderIcon.setLongPressTimeoutFactor(1f);
                 folderIcon.setOnFocusChangeListener(mIconFocusListener);
-                if (mActivityContext instanceof SecondaryDisplayLauncher) {
-                    folderIcon.setFocusable(true);
-                    folderIcon.setBackgroundResource(R.drawable.docker_focus_ring_bg);
-                }
                 folderIcon.setOnClickListener(v -> {
                     if (v.getTag() instanceof DrawerFolderInfo folderInfo
                             && mActivityContext instanceof BaseActivity activity) {

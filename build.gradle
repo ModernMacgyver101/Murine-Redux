@@ -107,9 +107,9 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
 
-    // The flavor dimensions for build variants (e.g. aospWithoutQuickstepDockerMinimal, aospWithoutQuickstepDockerRich)
+    // The flavor dimensions for build variants (e.g. aospWithoutQuickstep, l3goWithoutQuickstep)
     // See: https://developer.android.com/studio/build/build-variants#flavor-dimensions
-    flavorDimensions = ["app", "recents", "docker"]
+    flavorDimensions = ["app", "recents"]
 
     productFlavors {
         aosp {
@@ -134,17 +134,6 @@ android {
         withoutQuickstep {
             dimension "recents"
             isDefault = true
-        }
-
-        dockerMinimal {
-            dimension "docker"
-            isDefault = true
-            buildConfigField "boolean", "DOCKER_RICH_NOTIFICATIONS", "false"
-        }
-
-        dockerRich {
-            dimension "docker"
-            buildConfigField "boolean", "DOCKER_RICH_NOTIFICATIONS", "true"
         }
     }
 
@@ -187,17 +176,6 @@ android {
             java.srcDirs = ['quickstep/src', 'quickstep/recents_ui_overrides/src', 'quickstep/src_protolog', 'quickstep/dagger']
             kotlin.directories.addAll(['quickstep/src', 'quickstep/recents_ui_overrides/src', 'quickstep/src_protolog', 'quickstep/dagger'])
             manifest.srcFile "quickstep/AndroidManifest.xml"
-        }
-
-        dockerMinimal {
-            java.srcDirs = ['src_docker_minimal']
-            kotlin.directories.addAll(['src_docker_minimal'])
-        }
-
-        dockerRich {
-            java.srcDirs = ['src_docker_rich']
-            kotlin.directories.addAll(['src_docker_rich'])
-            manifest.srcFile "src_docker_rich/AndroidManifest.xml"
         }
     }
     buildFeatures {

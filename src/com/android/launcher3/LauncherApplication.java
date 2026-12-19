@@ -54,7 +54,6 @@ public class LauncherApplication extends Application {
 
         app.murinelauncher.theme.ThemeOverride.syncNightMode(this);
         MainProcessInitializer.initialize(this);
-        app.murinelauncher.dockermode.DockerDisplayController.install(this);
     }
 
     @Override

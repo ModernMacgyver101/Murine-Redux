@@ -38,9 +38,6 @@
     public void onCancelClick(android.view.View);
     public void onPlaceAutomaticallyClick(android.view.View);
 }
--keepclassmembers class com.android.launcher3.secondarydisplay.SecondaryDisplayLauncher {
-    public void onAppsButtonClicked(android.view.View);
-}
 ## BROADER RULE:
 ##-keepclassmembers class * extends android.app.Activity {
 ##    public void *(android.view.View);

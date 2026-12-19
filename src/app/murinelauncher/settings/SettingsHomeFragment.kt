@@ -1,19 +1,12 @@
 package app.murinelauncher.settings
 
-import android.app.Activity
 import android.app.admin.DevicePolicyManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.os.Build
-import android.provider.MediaStore
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.preference.Preference
 import androidx.preference.SwitchPreferenceCompat
-import app.murinelauncher.dockermode.DesktopPermissionsDialog
-import app.murinelauncher.dockermode.DockerWallpaperStore
 import app.murinelauncher.receiver.ScreenOffAdminReceiver
 import app.murinelauncher.widget.radio.RadioGroupPreference
 import app.murinelauncher.widget.smartspace.SmartspaceMode
@@ -26,7 +19,6 @@ import com.android.launcher3.SessionCommitReceiver
 import com.android.launcher3.Utilities
 import com.android.launcher3.states.RotationHelper
 import com.android.launcher3.util.DisplayController
-import com.android.launcher3.util.Executors
 
 public final class SettingsHomeFragment: AbstractSettingsFragment() {
 
@@ -38,70 +30,12 @@ public final class SettingsHomeFragment: AbstractSettingsFragment() {
         const val DOUBLE_TAP_TO_SLEEP: String = "pref_double_tap_to_sleep"
         const val SWIPE_DOWN_NOTIFICATIONS: String = "pref_swipe_down_notifications"
         const val SMARTSPACE_MODE: String = "pref_smartspace_mode"
-        const val DOCKER_MODE_ENABLED: String = "pref_docker_mode_enabled"
-        const val DOCKER_AUTO_LAUNCH: String = "pref_docker_auto_launch"
-        const val DOCKER_PERMISSIONS: String = "pref_docker_permissions"
-        const val DOCKER_WALLPAPER_PICK: String = "pref_docker_wallpaper_pick"
-        const val DOCKER_WALLPAPER_RESET: String = "pref_docker_wallpaper_reset"
-        const val DOCKER_WALLPAPER_DIM: String = "pref_docker_wallpaper_dim"
-        const val DOCKER_WALLPAPER_TINT: String = "pref_docker_wallpaper_tint"
-        const val DOCKER_DESKTOP_COLUMNS: String = "pref_docker_desktop_columns"
         private const val REQUEST_DEVICE_ADMIN = 1001
-    }
-
-    private val pickDesktopWallpaperLauncher = registerForActivityResult(
-        ActivityResultContracts.StartActivityForResult(),
-    ) { result ->
-        if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        val uri = result.data?.data ?: return@registerForActivityResult
-        val activity = activity ?: return@registerForActivityResult
-        val appCtx = activity.applicationContext
-        val stream = try {
-            DockerWallpaperStore.openInputStreamFromCaller(activity, uri)
-        } catch (_: Throwable) {
-            null
-        }
-        if (stream == null) {
-            Toast.makeText(activity, R.string.docker_wallpaper_failed_toast, Toast.LENGTH_SHORT).show()
-            return@registerForActivityResult
-        }
-        Executors.UI_HELPER_EXECUTOR.execute {
-            val ok = try {
-                DockerWallpaperStore.importFromStream(appCtx, stream)
-                true
-            } catch (_: Throwable) {
-                false
-            }
-            Executors.MAIN_EXECUTOR.execute {
-                if (!isAdded) return@execute
-                refreshDockerWallpaperPrefs()
-                Toast.makeText(
-                    requireContext(),
-                    if (ok) R.string.docker_wallpaper_saved_toast else R.string.docker_wallpaper_failed_toast,
-                    Toast.LENGTH_SHORT,
-                ).show()
-            }
-        }
     }
 
     override fun getPreferenceScreenResId() = R.xml.murine_prefs_home
 
     override fun getPreferenceTitle(): Int? = R.string.pref_category_home_title
-
-    private fun refreshDockerWallpaperPrefs(dockerModeEnabled: Boolean? = null) {
-        val ctx = context ?: return
-        val enabled = dockerModeEnabled
-            ?: app.murinelauncher.dockermode.DockerDisplayController.isDockerModeEnabled(ctx)
-        val hasCustom = DockerWallpaperStore.hasCustomWallpaper(ctx)
-        findPreference<Preference>(DOCKER_WALLPAPER_PICK)?.summary = getString(
-            if (hasCustom) {
-                R.string.pref_docker_wallpaper_pick_summary_custom
-            } else {
-                R.string.pref_docker_wallpaper_pick_summary_default
-            },
-        )
-        findPreference<Preference>(DOCKER_WALLPAPER_RESET)?.isEnabled = enabled && hasCustom
-    }
 
     override fun initPreference(preference: Preference, info: DisplayController.Info): Boolean {
         var isTablet = InvariantDeviceProfile.INSTANCE.get(requireContext()).deviceType == InvariantDeviceProfile.TYPE_TABLET;
@@ -182,104 +116,6 @@ public final class SettingsHomeFragment: AbstractSettingsFragment() {
                 return true
             }
             SWIPE_DOWN_NOTIFICATIONS -> return true
-            DOCKER_MODE_ENABLED -> {
-                preference.setOnPreferenceChangeListener { _, newValue ->
-                    val enabled = newValue as Boolean
-                    app.murinelauncher.dockermode.DockerDisplayController
-                        .setDockerModeEnabled(requireContext(), enabled)
-                    refreshDockerWallpaperPrefs(dockerModeEnabled = enabled)
-                    true
-                }
-                return true
-            }
-            DOCKER_AUTO_LAUNCH -> {
-                preference.setOnPreferenceChangeListener { _, newValue ->
-                    val enabled = newValue as Boolean
-                    if (enabled && app.murinelauncher.dockermode.DockerDisplayController
-                            .isDockerModeEnabled(requireContext())
-                    ) {
-                        app.murinelauncher.dockermode.DockerDisplayController
-                            .launchOnExistingExternalDisplaysIfEnabled(requireContext(), forceEnabled = true)
-                    }
-                    true
-                }
-                return true
-            }
-            DOCKER_PERMISSIONS -> {
-                preference.setOnPreferenceClickListener {
-                    activity?.let { act -> DesktopPermissionsDialog.show(act) }
-                    true
-                }
-                return true
-            }
-            DOCKER_WALLPAPER_PICK -> {
-                val hasCustom = DockerWallpaperStore.hasCustomWallpaper(requireContext())
-                preference.summary = getString(
-                    if (hasCustom) {
-                        R.string.pref_docker_wallpaper_pick_summary_custom
-                    } else {
-                        R.string.pref_docker_wallpaper_pick_summary_default
-                    },
-                )
-                preference.setOnPreferenceClickListener {
-                    val primary = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        Intent(MediaStore.ACTION_PICK_IMAGES).apply {
-                            type = "image/*"
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                    } else {
-                        Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "image/*"
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                    }
-                    try {
-                        pickDesktopWallpaperLauncher.launch(primary)
-                    } catch (_: Throwable) {
-                        val fallback = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                            addCategory(Intent.CATEGORY_OPENABLE)
-                            type = "image/*"
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        try {
-                            pickDesktopWallpaperLauncher.launch(fallback)
-                        } catch (_: Throwable) {
-                            Toast.makeText(
-                                requireContext(),
-                                R.string.docker_wallpaper_failed_toast,
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        }
-                    }
-                    true
-                }
-                return true
-            }
-            DOCKER_WALLPAPER_RESET -> {
-                val ctx = requireContext()
-                preference.isEnabled =
-                    app.murinelauncher.dockermode.DockerDisplayController.isDockerModeEnabled(ctx)
-                        && DockerWallpaperStore.hasCustomWallpaper(ctx)
-                preference.setOnPreferenceClickListener {
-                    DockerWallpaperStore.clearWallpaper(requireContext())
-                    refreshDockerWallpaperPrefs()
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.docker_wallpaper_saved_toast,
-                        Toast.LENGTH_SHORT,
-                    ).show()
-                    true
-                }
-                return true
-            }
-            DOCKER_WALLPAPER_DIM, DOCKER_DESKTOP_COLUMNS -> {
-                preference.setOnPreferenceChangeListener { _, _ ->
-                    DockerWallpaperStore.notifyChanged()
-                    true
-                }
-                return true
-            }
             SMARTSPACE_MODE -> {
                 preference as RadioGroupPreference
                 preference.asEnum(SmartspaceMode::class.java).apply {

@@ -359,24 +359,6 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField
         val GESTURE_SWIPE_DOWN_NOTIFICATIONS =
             backedUpItem(SettingsHomeFragment.SWIPE_DOWN_NOTIFICATIONS, true)
-        @JvmField
-        val DOCKER_MODE_ENABLED =
-            nonRestorableItem(SettingsHomeFragment.DOCKER_MODE_ENABLED, false)
-        @JvmField
-        val DOCKER_AUTO_LAUNCH =
-            nonRestorableItem(SettingsHomeFragment.DOCKER_AUTO_LAUNCH, true)
-        @JvmField
-        val DOCKER_HIDE_SYSTEM_BARS =
-            nonRestorableItem("pref_docker_hide_system_bars", false)
-        @JvmField
-        val DOCKER_WALLPAPER_DIM =
-            nonRestorableItem(SettingsHomeFragment.DOCKER_WALLPAPER_DIM, 15)
-        @JvmField
-        val DOCKER_WALLPAPER_TINT =
-            nonRestorableItem(SettingsHomeFragment.DOCKER_WALLPAPER_TINT, "NONE")
-        @JvmField
-        val DOCKER_DESKTOP_COLUMNS =
-            nonRestorableItem(SettingsHomeFragment.DOCKER_DESKTOP_COLUMNS, 8)
 
         @JvmField
         val DEVICE_TYPE =

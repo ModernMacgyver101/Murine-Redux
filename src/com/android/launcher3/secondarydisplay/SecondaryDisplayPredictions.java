@@ -22,7 +22,7 @@ import com.android.launcher3.model.BgDataModel;
 import com.android.launcher3.util.ResourceBasedOverride;
 
 /**
- * Exposes Quickstep app prediction row APIs to {@link SecondaryDisplayLauncher}.
+ * Exposes Quickstep app prediction row APIs for secondary displays.
  */
 public class SecondaryDisplayPredictions implements ResourceBasedOverride {
     /**
